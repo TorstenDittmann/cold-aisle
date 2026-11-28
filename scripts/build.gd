@@ -97,11 +97,11 @@ var _shell: Node3D
 var _font: Font
 var _lamp_on: StandardMaterial3D
 var _lamp_off: StandardMaterial3D
-var _wall_mat: StandardMaterial3D
+var _wall_mat: Material
 var _dark_mat: StandardMaterial3D
-var _hall_wall_mat: StandardMaterial3D
-var _ceil_mat: StandardMaterial3D
-var _wall_now: StandardMaterial3D
+var _hall_wall_mat: Material
+var _ceil_mat: Material
+var _wall_now: Material
 var _wall_h := CEIL_Y
 var _void_mat: StandardMaterial3D
 var _lights_t := 0.0
@@ -121,9 +121,9 @@ func build(game: Node, world_node: Node3D) -> void:
 	_haze_shader = load("res://shaders/haze_cone.gdshader")
 	_lamp_on = glow_mat(COOL, 4.0)
 	_lamp_off = mat(Color(0.1, 0.105, 0.11), 0.6)
-	_wall_mat = mat(Color(0.3, 0.31, 0.33), 0.9)
-	_hall_wall_mat = mat(Color(0.05, 0.052, 0.058), 0.85)
-	_ceil_mat = mat(Color(0.22, 0.225, 0.24), 0.9)
+	_wall_mat = surface_mat(Color(0.3, 0.31, 0.33), 1.0, 1.2)
+	_hall_wall_mat = surface_mat(Color(0.05, 0.052, 0.058), 0.0, 2.4)
+	_ceil_mat = surface_mat(Color(0.22, 0.225, 0.24), 1.0, 1.2)
 	_dark_mat = mat(Color(0.07, 0.072, 0.08), 0.8)
 	_shell = Node3D.new()
 	world.add_child(_shell)
@@ -164,6 +164,24 @@ func mat(albedo: Color, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
 	m.albedo_color = albedo
 	m.roughness = rough
 	m.metallic = metal
+	return m
+
+
+## Painted wall or tiled ceiling, with its joints and its dirt drawn by the shader.
+func surface_mat(colour: Color, rail: float, panel: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/surface.gdshader")
+	m.set_shader_parameter("colour", colour)
+	m.set_shader_parameter("rail", rail)
+	m.set_shader_parameter("panel", panel)
+	return m
+
+
+## The sides, top and back of a row of racks.
+func rack_body_mat(along_x: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/rack_body.gdshader")
+	m.set_shader_parameter("along_x", 1.0 if along_x else 0.0)
 	return m
 
 
@@ -642,7 +660,7 @@ func _build_corridor() -> void:
 func _rack_row(r: Room, x0: float, z: float, count: int, seed: float) -> void:
 	var body_mesh := BoxMesh.new()
 	body_mesh.size = Vector3(RACK_W - 0.012, RACK_H, RACK_D)
-	body_mesh.material = mat(Color(0.06, 0.06, 0.065), 0.55, 0.3)
+	body_mesh.material = rack_body_mat(true)
 	var bodies := MultiMesh.new()
 	bodies.transform_format = MultiMesh.TRANSFORM_3D
 	bodies.mesh = body_mesh
@@ -789,7 +807,7 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 
 	var body_mesh := BoxMesh.new()
 	body_mesh.size = Vector3(RACK_D, RACK_H, RACK_W - 0.012)
-	body_mesh.material = mat(Color(0.06, 0.06, 0.065), 0.55, 0.3)
+	body_mesh.material = rack_body_mat(false)
 	# rack fronts: one quad each, every LED drawn by the shader
 	var front_mat := ShaderMaterial.new()
 	front_mat.shader = _front_shader

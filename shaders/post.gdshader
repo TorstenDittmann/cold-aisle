@@ -1,5 +1,5 @@
-// The lens. The picture is graded down to two short ramps, cold teal for almost everything
-// and emergency red for whatever is warm, then dithered on the big-pixel grid, with fringing
+// The lens. The picture leans towards two short ramps, cold steel blue for almost everything
+// and emergency red for whatever is warm, but most of the colour that was there stays, then dithered on the big-pixel grid, with fringing
 // at the edges, a vignette, film grain and the eyelid.
 shader_type canvas_item;
 
@@ -10,7 +10,7 @@ uniform float grain = 0.05;
 uniform float contrast = 1.08;
 uniform float pixel_rows = 240.0;   // grain and dither are locked to the big pixels
 uniform float steps = 13.0;         // shades in each ramp
-uniform float keep = 0.14;          // how much of the original colour survives the grade
+uniform float keep = 0.6;           // how much of the original colour survives the grade
 uniform float dread = 0.0;          // 0..1: the night getting worse
 uniform float lid = 0.0;            // 0 = eye open, 1 = eye closed
 uniform float noise = 0.0;          // 0..1 signal loss, used when you are caught
@@ -59,7 +59,7 @@ void fragment() {
 	float b = bayer4(cell);
 	t = floor(t * steps + b) / steps;
 	warm = floor(warm * 3.0 + b) / 3.0;
-	vec3 teal = ramp(t, vec3(0.008, 0.014, 0.02), vec3(0.02, 0.095, 0.115), vec3(0.07, 0.3, 0.33), vec3(0.34, 0.68, 0.67), vec3(0.88, 0.99, 0.95));
+	vec3 teal = ramp(t, vec3(0.01, 0.014, 0.02), vec3(0.05, 0.085, 0.11), vec3(0.17, 0.27, 0.32), vec3(0.5, 0.64, 0.68), vec3(0.92, 0.97, 0.98));
 	vec3 red = ramp(t, vec3(0.022, 0.008, 0.008), vec3(0.24, 0.022, 0.02), vec3(0.7, 0.085, 0.045), vec3(1.0, 0.36, 0.14), vec3(1.0, 0.86, 0.68));
 	vec3 g = mix(teal, red, warm);
 	// a little of what was there, cut to the same number of shades
