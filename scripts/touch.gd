@@ -163,15 +163,27 @@ func _on_press(index: int, at: Vector2) -> bool:
 		if game.terminal.is_open:
 			game.terminal.finish_typing()
 		return true
+	# A new thumb always takes over. Phones sometimes never report a finger lifting (the
+	# jump to fullscreen, a system gesture, a thumb sliding off the glass), and a stick
+	# that waited for that lost lift would stay dead for the rest of the night.
+	if _move_i == index:
+		_move_i = -1
+	if _look_i == index:
+		_look_i = -1
 	if at.x < size.x * 0.42:
-		if _move_i < 0:
-			_move_i = index
-			_move_from = at
-			_move_at = at
-	elif _look_i < 0:
+		_move_i = index
+		_move_from = at
+		_move_at = at
+	else:
 		_look_i = index
 		_look_at = at
 	return true
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_move_i = -1
+		_look_i = -1
 
 
 func _tap(id: String) -> void:
