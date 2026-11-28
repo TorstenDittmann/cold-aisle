@@ -185,6 +185,29 @@ func rack_body_mat(along_x: bool) -> ShaderMaterial:
 	return m
 
 
+## A steel cabinet with doors, vents and a controller, drawn on a box of this size.
+func cabinet_mat(size: Vector3, colour := Color(0.2, 0.21, 0.23), vents := 1.0, panel := 1.0, door := 0.62, lamp_colour := Color(0.1, 1.0, 0.35)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/cabinet.gdshader")
+	m.set_shader_parameter("size", size)
+	m.set_shader_parameter("colour", colour)
+	m.set_shader_parameter("vents", vents)
+	m.set_shader_parameter("panel", panel)
+	m.set_shader_parameter("door", door)
+	m.set_shader_parameter("lamp", lamp_colour)
+	m.set_shader_parameter("seed", size.x * 3.7 + size.z * 1.3 + rooms.size() * 0.37 + uses.size() * 0.11)
+	return m
+
+
+## A boarded shipping crate, drawn on a box of this size.
+func crate_mat(size: Vector3) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/crate.gdshader")
+	m.set_shader_parameter("size", size)
+	m.set_shader_parameter("seed", size.x * 5.1 + size.y * 2.3)
+	return m
+
+
 func glow_mat(colour: Color, energy := 3.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -282,6 +305,11 @@ func omni(r: Room, pos: Vector3, colour: Color, energy: float, rng: float, mask:
 func lamp(r: Room, x: float, z: float, energy := 5.0, rng := 8.0, along_x := true) -> void:
 	var size := Vector3(1.2, 0.06, 0.14) if along_x else Vector3(0.14, 0.06, 1.2)
 	var mesh := box(r, Vector3(x, CEIL_Y - 0.05, z), size, _lamp_on)
+	var house := Vector3(1.34, 0.05, 0.3) if along_x else Vector3(0.3, 0.05, 1.34)
+	box(r, Vector3(x, CEIL_Y - 0.012, z), house, mat(Color(0.5, 0.51, 0.53), 0.4, 0.5))
+	for e: float in [-1.0, 1.0]:
+		var cap := Vector3(0.03, 0.09, 0.2) if along_x else Vector3(0.2, 0.09, 0.03)
+		box(r, Vector3(x, CEIL_Y - 0.05, z) + (Vector3(e * 0.62, 0, 0) if along_x else Vector3(0, 0, e * 0.62)), cap, _dark_mat)
 	var l := omni(r, Vector3(x, CEIL_Y - 0.3, z), COOL, energy, rng, r.layers)
 	r.lamps.append({"light": l, "mesh": mesh})
 
@@ -540,10 +568,10 @@ func _build_small_rooms() -> void:
 	props["dawn_light"] = omni(dock, Vector3(-5.6, 1.2, -10.9), Color(0.6, 0.72, 0.95), 0.0, 9.0, dock.layers)
 	solid(Vector3(-5.6, 1.4, -11.95), Vector3(3.6, 2.8, 0.1))
 	usable("dock_shutter", Vector3(-5.6, 1.3, -11.8), Vector3(3.6, 2.4, 0.3))
-	block(dock, Vector3(-8.2, 0.5, -10.9), Vector3(1.2, 1.0, 1.2), crate)
-	block(dock, Vector3(-8.3, 0.4, -9.4), Vector3(1.0, 0.8, 1.0), crate)
-	block(dock, Vector3(-8.2, 1.3, -10.9), Vector3(0.8, 0.6, 0.8), crate)
-	block(dock, Vector3(-3.3, 0.08, -7.2), Vector3(1.2, 0.16, 1.0), crate)
+	block(dock, Vector3(-8.2, 0.5, -10.9), Vector3(1.2, 1.0, 1.2), crate_mat(Vector3(1.2, 1.0, 1.2)))
+	block(dock, Vector3(-8.3, 0.4, -9.4), Vector3(1.0, 0.8, 1.0), crate_mat(Vector3(1.0, 0.8, 1.0)))
+	block(dock, Vector3(-8.2, 1.3, -10.9), Vector3(0.8, 0.6, 0.8), crate_mat(Vector3(0.8, 0.6, 0.8)))
+	block(dock, Vector3(-3.3, 0.08, -7.2), Vector3(1.2, 0.16, 1.0), crate_mat(Vector3(1.2, 0.16, 1.0)))
 	sign_text(dock, "HALDEN DC-3\nGOODS IN", Vector3(-5.6, 3.0, -11.88), Basis(), 0.002)
 	spots["dock"] = [Vector3(-6.2, 0.02, -9.0), -PI * 0.5]
 
@@ -556,7 +584,17 @@ func _build_small_rooms() -> void:
 	var sec: Room = rooms["security"]
 	_plain(sec)
 	lamp(sec, 5.0, -8.6, 4.0, 8.0)
-	block(sec, Vector3(5.0, 0.4, -11.2), Vector3(3.4, 0.8, 0.9), grey)
+	block(sec, Vector3(5.0, 0.38, -11.2), Vector3(3.3, 0.76, 0.84), cabinet_mat(Vector3(3.3, 0.76, 0.84), Color(0.2, 0.205, 0.215), 0.0, 0.0, 0.55))
+	box(sec, Vector3(5.0, 0.78, -11.18), Vector3(3.5, 0.045, 1.0), mat(Color(0.3, 0.3, 0.31), 0.35, 0.1))
+	# the chair, pushed back as if someone has just got up
+	var seat := mat(Color(0.045, 0.047, 0.055), 0.85)
+	var chair := Vector3(5.5, 0.0, -10.05)
+	box(sec, chair + Vector3(0, 0.47, 0), Vector3(0.48, 0.08, 0.46), seat)
+	box(sec, chair + Vector3(0.03, 0.82, 0.24), Vector3(0.44, 0.52, 0.06), seat).rotation = Vector3(0.12, 0.25, 0)
+	box(sec, chair + Vector3(0, 0.24, 0), Vector3(0.06, 0.42, 0.06), steel)
+	for turn: float in [0.0, 1.05, 2.1]:
+		box(sec, chair + Vector3(0, 0.04, 0), Vector3(0.62, 0.04, 0.06), steel).rotation.y = turn + 0.3
+	solid(chair + Vector3(0, 0.45, 0), Vector3(0.5, 0.9, 0.5))
 	# the camera wall: six monitors on a frame, each showing a feed, and the desk that runs them
 	var bezel := mat(Color(0.03, 0.03, 0.035), 0.4, 0.3)
 	var mon_shader: Shader = load("res://shaders/monitor.gdshader")
@@ -591,10 +629,10 @@ func _build_small_rooms() -> void:
 	usable("cctv", Vector3(5.0, 1.75, -11.7), Vector3(2.6, 1.3, 0.5))
 	props["handheld"] = prop(sec, Vector3(3.8, 0.83, -11.0), Vector3(0.1, 0.03, 0.18), glow_mat(Color(0.5, 0.6, 0.7), 1.5))
 	usable("handheld", Vector3(3.8, 0.9, -11.0), Vector3(0.5, 0.3, 0.5))
-	block(sec, Vector3(7.9, 0.35, -11.3), Vector3(0.6, 0.7, 0.6), steel)
+	block(sec, Vector3(7.9, 0.35, -11.3), Vector3(0.6, 0.7, 0.6), cabinet_mat(Vector3(0.6, 0.7, 0.6), Color(0.2, 0.21, 0.23), 0.0, 0.0))
 	sign_text(sec, "RETURNS", Vector3(7.9, 0.5, -10.99), Basis(), 0.0011)
 	usable("desk_bin", Vector3(7.9, 0.6, -11.2), Vector3(0.8, 1.0, 0.8))
-	block(sec, Vector3(1.6, 1.0, -9.0), Vector3(0.6, 2.0, 1.6), steel)
+	block(sec, Vector3(1.6, 1.0, -9.0), Vector3(0.6, 2.0, 1.6), cabinet_mat(Vector3(0.6, 2.0, 1.6), Color(0.17, 0.2, 0.22), 1.0, 0.0, 0.4))
 	prop(sec, Vector3(6.2, 0.815, -11.0), Vector3(0.22, 0.015, 0.3), mat(Color(0.72, 0.7, 0.62), 0.9))
 	usable("handover", Vector3(6.2, 0.9, -11.0), Vector3(0.5, 0.3, 0.5))
 	spots["desk"] = [Vector3(5.0, 0.02, -9.6), 0.0]
@@ -627,7 +665,7 @@ func _build_small_rooms() -> void:
 	var led := glow_mat(Color(0.1, 1.0, 0.35), 2.5)
 	for i in 5:
 		var bx := 19.2 + i * 1.3
-		block(ups, Vector3(bx, 1.0, -11.5), Vector3(1.2, 2.0, 0.9), steel)
+		block(ups, Vector3(bx, 1.0, -11.5), Vector3(1.2, 2.0, 0.9), cabinet_mat(Vector3(1.2, 2.0, 0.9) + Vector3(0, 0, i * 0.001)))
 		prop(ups, Vector3(bx - 0.4, 1.7, -11.04), Vector3(0.04, 0.04, 0.02), led)
 	box(ups, Vector3(25.93, 1.4, -9.0), Vector3(0.1, 1.5, 2.0), grey)
 	sign_text(ups, "PANEL B\nB1  B2  B3  B4  B5  B6", Vector3(25.86, 1.85, -9.0), Basis(Vector3.UP, -PI * 0.5), 0.0011)
@@ -941,12 +979,26 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 	var z0 := (length - (strips - 1) * STRIP_GAP) * 0.5
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.6, 3.2)
+	# the fitting each tube sits in, and the rods it hangs from: one draw per bay
+	var housings := {}
+	var house_mesh := BoxMesh.new()
+	house_mesh.size = Vector3(1.72, 0.04, 0.32)
+	house_mesh.material = mat(Color(0.42, 0.43, 0.45), 0.4, 0.5)
+	var rod_mesh := BoxMesh.new()
+	rod_mesh.size = Vector3(0.04, 0.12, 0.2)
+	rod_mesh.material = _dark_mat
 	for i in strips:
 		var z := z0 + i * STRIP_GAP
 		var sb: Dictionary = bays[clampi(int(z / (BAY * RACK_W)), 0, bays.size() - 1)]
 		_into_v = sb["v"]
 		_into_e = sb["e"]
 		var mesh := box(r, Vector3(cx, 3.23, z), Vector3(1.6, 0.06, 0.14), h["strip_on"], layers)
+		if not housings.has(sb):
+			housings[sb] = [[] as Array[Transform3D], [] as Array[Transform3D]]
+		(housings[sb][0] as Array[Transform3D]).append(Transform3D(Basis(), Vector3(cx, 3.275, z)))
+		for e: float in [-1.0, 1.0]:
+			(housings[sb][1] as Array[Transform3D]).append(Transform3D(Basis(), Vector3(cx + e * 0.82, 3.23, z)))
+			(housings[sb][1] as Array[Transform3D]).append(Transform3D(Basis(), Vector3(cx + e * 0.5, 3.6, z)))
 		var light := omni(r, Vector3(cx, 3.0, z), WARM if is_b else COOL, 1.3 if is_b else 3.4, 7.5, layers)
 		light.visible = false
 		var haze := MeshInstance3D.new()
@@ -968,6 +1020,10 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 			mesh.rotation.z = jig.randf_range(-0.16, 0.16)
 			mesh.position.y -= 0.07
 		h["strips"][a].append(strip)
+	for sb: Dictionary in housings:
+		_into_v = sb["v"]
+		_mm(r, house_mesh, housings[sb][0], layers)
+		_mm(r, rod_mesh, housings[sb][1], layers)
 	_into_v = null
 	_into_e = null
 
@@ -1210,7 +1266,11 @@ func _build_chillers() -> void:
 	var pipe := mat(Color(0.12, 0.24, 0.36), 0.5, 0.3)
 	for i in 3:
 		var z := 0.2 + i * 3.5
-		block(r, Vector3(34.4 + dx, 1.2, z), Vector3(2.6, 2.4, 2.8), steel)
+		block(r, Vector3(34.4 + dx, 1.2, z), Vector3(2.6, 2.4, 2.8), cabinet_mat(Vector3(2.6, 2.4, 2.8) + Vector3(i * 0.001, 0, 0), Color(0.22, 0.24, 0.26), 1.0, 0.0, 0.9))
+		# pipework off the top of each unit, lagged, with a flange
+		for px: float in [-0.5, 0.5]:
+			box(r, Vector3(34.4 + dx + px * 0.9, 2.82, z), Vector3(0.2, 0.86, 0.2), pipe)
+			box(r, Vector3(34.4 + dx + px * 0.9, 2.5, z), Vector3(0.3, 0.05, 0.3), mat(Color(0.3, 0.31, 0.33), 0.4, 0.7))
 		prop(r, Vector3(33.08 + dx, 1.5, z - 0.9), Vector3(0.04, 0.3, 0.4), mat(Color(0.05, 0.05, 0.055), 0.5))
 		var ok := i != 1
 		var lm := prop(r, Vector3(33.06 + dx, 1.75, z - 0.9), Vector3(0.02, 0.05, 0.05), glow_mat(Color(0.1, 1.0, 0.35) if ok else AMBER, 3.0))
