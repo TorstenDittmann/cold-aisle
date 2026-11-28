@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 	player.frozen = paused or hold or hands.hold or in_scene or terminal.is_open or cctv.is_open or not started
 	_pause.visible = paused and not touch.active and not _ending.visible
 	if _pause.visible:
-		_pause.text = "PAUSED\nclick to go back in\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF3       frame stats\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
+		_pause.text = "PAUSED\nclick to go back in\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF        fullscreen\nF3       frame stats\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
 			player.sens, int(round(sound.volume * 100.0)), _rows_i + 1]
 	var win := get_viewport().get_visible_rect().size
 	_turn.visible = touch.active and win.y > win.x
@@ -295,6 +295,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			sound.play("tick", -12.0, 1.5)
 		elif code == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		elif code == KEY_F:
+			if paused:
+				toggle_fullscreen()
 		elif paused and code in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT]:
 			change_setting("sens", 1 if code == KEY_BRACKETRIGHT else -1)
 		elif paused and code in [KEY_MINUS, KEY_EQUAL]:
@@ -326,6 +329,28 @@ func change_setting(what: String, dir: int) -> void:
 			_rows_saved = true
 			_fit_view()
 	_save_settings()
+
+
+## Fullscreen is the browser's to give, and only on a touch or a key. The page does it
+## on the next lift of the finger or key (see web/shell.html).
+func toggle_fullscreen() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.coldAisleFs = 1", true)
+	else:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func can_fullscreen() -> bool:
+	if not OS.has_feature("web"):
+		return true
+	return bool(JavaScriptBridge.eval("window.coldAisleCanFs ? window.coldAisleCanFs() : true", true))
+
+
+func is_fullscreen() -> bool:
+	if not OS.has_feature("web"):
+		return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	return bool(JavaScriptBridge.eval("window.coldAisleIsFs ? window.coldAisleIsFs() : false", true))
 
 
 func pixel_setting() -> int:

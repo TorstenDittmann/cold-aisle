@@ -14,10 +14,11 @@ var title_choice := false     # the title is showing BEGIN and CONTINUE buttons
 
 var _font: Font
 var _buttons: Array = []      # {id, rect, label, round, hot}
-var _move_i := -1
+const NONE := -0x7fffffff   # a finger's id can be any number on a phone, negative too
+var _move_i := NONE
 var _move_from := Vector2.ZERO
 var _move_at := Vector2.ZERO
-var _look_i := -1
+var _look_i := NONE
 var _look_at := Vector2.ZERO
 
 
@@ -34,7 +35,7 @@ func _process(_delta: float) -> void:
 	_layout()
 	queue_redraw()
 	var pl: CharacterBody3D = game.player
-	if _move_i < 0:
+	if _move_i == NONE:
 		pl.touch_move = Vector2.ZERO
 	else:
 		var v := (_move_at - _move_from) / 70.0
@@ -83,6 +84,10 @@ func _layout() -> void:
 			_flat(rows[i][0] + "-", Rect2(x, yy, 60, 56), "-")
 			_flat("", Rect2(x + 68, yy, 244, 56), rows[i][1])
 			_flat(rows[i][0] + "+", Rect2(x + 320, yy, 60, 56), "+")
+		var fs := "FULLSCREEN  %s" % ("ON" if game.is_fullscreen() else "OFF")
+		if not game.can_fullscreen():
+			fs = "FULLSCREEN: SHARE, ADD TO HOME SCREEN"
+		_flat("fs", Rect2(x, y + 78.0 + rows.size() * 68.0, 380, 56), fs)
 		return
 	_round("pause", Vector2(s.x - 48, 48), 24, "II")
 	if game.story.have_handheld:
@@ -114,7 +119,7 @@ func _draw() -> void:
 		var fs := 13 if text.length() > 3 else 15
 		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(_font, r.get_center() + Vector2(-tw * 0.5, fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.93, 0.95, 0.97, 0.9) if not b["hot"] else HOT)
-	if _move_i >= 0:
+	if _move_i != NONE:
 		draw_arc(_move_from, 70.0, 0.0, TAU, 48, RING, 2.0)
 		draw_circle(_move_from + (_move_at - _move_from).limit_length(70.0), 26.0, Color(0.93, 0.95, 0.97, 0.22))
 
@@ -131,9 +136,9 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 		else:
 			if touch.index == _move_i:
-				_move_i = -1
+				_move_i = NONE
 			if touch.index == _look_i:
-				_look_i = -1
+				_look_i = NONE
 		return
 	var drag := event as InputEventScreenDrag
 	if drag != null and active:
@@ -167,9 +172,9 @@ func _on_press(index: int, at: Vector2) -> bool:
 	# jump to fullscreen, a system gesture, a thumb sliding off the glass), and a stick
 	# that waited for that lost lift would stay dead for the rest of the night.
 	if _move_i == index:
-		_move_i = -1
+		_move_i = NONE
 	if _look_i == index:
-		_look_i = -1
+		_look_i = NONE
 	if at.x < size.x * 0.42:
 		_move_i = index
 		_move_from = at
@@ -182,8 +187,8 @@ func _on_press(index: int, at: Vector2) -> bool:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
-		_move_i = -1
-		_look_i = -1
+		_move_i = NONE
+		_look_i = NONE
 
 
 func _tap(id: String) -> void:
@@ -214,6 +219,8 @@ func _tap(id: String) -> void:
 			paused = true
 		"resume":
 			paused = false
+		"fs":
+			game.toggle_fullscreen()
 		"close":
 			if game.terminal.is_open:
 				game.terminal.close()
