@@ -301,9 +301,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			sound.play("tick", -12.0, 1.5)
 		elif code == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		elif code == KEY_F:
-			if paused:
-				toggle_fullscreen()
+		elif paused and code == KEY_F:
+			toggle_fullscreen()
 		elif paused and code in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT]:
 			change_setting("sens", 1 if code == KEY_BRACKETRIGHT else -1)
 		elif paused and code in [KEY_MINUS, KEY_EQUAL]:
