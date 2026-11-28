@@ -29,8 +29,9 @@ The build is single-threaded, so it needs no special server headers. Zip the con
 - `scripts/build.gd` assembles the whole building in code: corridor, five small rooms, one data hall in two zones, Cage 7, the chiller plant and the crawl space under the floor. The hall is fourteen aisles of eighty racks, about eighty by fifty-eight metres under a nine metre roof that is never lit, with a cross aisle through the middle and open floor along the far wall. Furniture and services are batched per bay by `_dress_bay` and `_dress_corridor`. Aisles are built in bays of twenty racks that are hidden when you cannot see them, and the strip lights are a small pool that follows the player, which is what keeps a building this size cheap to draw. Each room is drawn a second time upside down under a partly transparent floor, which is where the reflections come from.
 - `scripts/story.gd` runs the night: tickets, the door log and its predictions, which doors the badge opens, the events, the cutscenes, the three endings, checkpoints.
 - `scripts/bot.gd` is a test player that plays the night with simulated keys.
+- `scripts/atmos.gd` is the air: one number, dread, that climbs through the night and drives the fog, which strip lights are out, the patches of dead racks, mist, cold air from the floor, swaying cable, rack doors that move unseen, the figure at the end of the aisle, and every sound that has a place in the hall. It changes nothing you can do.
 - `scripts/door.gd`, `player.gd`, `figure.gd`, `handheld.gd`, `terminal.gd`, `cctv.gd`, `sound.gd` are what their names say.
-- `shaders/rack_front.gdshader` draws every rack LED procedurally. `floor.gdshader` is the tile floor, `post.gdshader` the lens, `cage_mesh.gdshader` the wire of Cage 7, `cctv.gdshader` the security monitors.
+- `shaders/rack_front.gdshader` draws every rack LED procedurally. `floor.gdshader` is the tile floor, `surface.gdshader` the panelled walls and tiled ceilings, `rack_body.gdshader` the sides and louvred backs of the racks, `door_leaf.gdshader` the badge doors, `post.gdshader` the lens and its teal and red grade, `mist.gdshader`, `steam.gdshader` and `cable.gdshader` the air and what moves in it, `cage_mesh.gdshader` the wire of Cage 7, `cctv.gdshader` the security monitors.
 - `audio/` is synthesised by `tools/gen_audio.py` (numpy and ffmpeg). Nothing is sampled.
 
 ## Tests
@@ -41,6 +42,8 @@ Everything after `--` goes to the game:
     godot --path . -- --autotest=comply             # the same night through the story's own calls, in about a minute
     godot --path . -- --walktest                    # walks through every door and the crawl space with real collision
     godot --path . -- --act=4 --at=18.4,0.02,3,3.14 --torch --out=still.png
+    godot --path . -- --act=2 --at=0,0.02,30,0 --dread=0.5 --calm --watcher=0,12 --out=still.png   # hold the night at one point, no chance events
+    godot --path . -- --act=1 --at=0,0.02,3,3.14 --frames=10 --out=walk.png                         # a run of frames while walking, to look for shimmer
 
 The endings are `comply`, `defy` and `stay`. The same switches work in the web build as the page address, as in `index.html?playtest=defy&speed=3`; the result is printed to the console and left in `window.coldAisleTest`.
 

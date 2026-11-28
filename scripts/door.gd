@@ -39,9 +39,32 @@ func build(kit: RefCounted, door_id: String, door_title: String, pos: Vector3, a
 	mesh.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = kit.mat(Color(0.1, 0.105, 0.115), 0.45, 0.6)
+	var leaf := ShaderMaterial.new()
+	leaf.shader = load("res://shaders/door_leaf.gdshader")
+	leaf.set_shader_parameter("along_x", 1.0 if along_x else 0.0)
+	mi.material_override = leaf
 	mi.layers = layers
 	_panel.add_child(mi)
+	# the frame it runs in: two jambs and a head, proud of the wall on both faces
+	var steel: Material = kit.mat(Color(0.16, 0.165, 0.175), 0.4, 0.7)
+	for part: Array in [[-0.62, 1.09, 0.09, 2.18], [0.62, 1.09, 0.09, 2.18], [0.0, 2.15, 1.33, 0.09]]:
+		var fm := BoxMesh.new()
+		fm.size = Vector3(part[2], part[3], 0.3) if along_x else Vector3(0.3, part[3], part[2])
+		var fi := MeshInstance3D.new()
+		fi.mesh = fm
+		fi.material_override = steel
+		fi.position = _slide * float(part[0]) + Vector3(0, part[1], 0)
+		fi.layers = layers
+		add_child(fi)
+	# a worn steel threshold
+	var tm := BoxMesh.new()
+	tm.size = Vector3(1.16, 0.016, 0.34) if along_x else Vector3(0.34, 0.016, 1.16)
+	var ti := MeshInstance3D.new()
+	ti.mesh = tm
+	ti.material_override = kit.mat(Color(0.3, 0.31, 0.32), 0.35, 0.8)
+	ti.position = Vector3(0, 0.008, 0)
+	ti.layers = layers
+	add_child(ti)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size

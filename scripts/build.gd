@@ -97,11 +97,11 @@ var _shell: Node3D
 var _font: Font
 var _lamp_on: StandardMaterial3D
 var _lamp_off: StandardMaterial3D
-var _wall_mat: StandardMaterial3D
+var _wall_mat: Material
 var _dark_mat: StandardMaterial3D
-var _hall_wall_mat: StandardMaterial3D
-var _ceil_mat: StandardMaterial3D
-var _wall_now: StandardMaterial3D
+var _hall_wall_mat: Material
+var _ceil_mat: Material
+var _wall_now: Material
 var _wall_h := CEIL_Y
 var _void_mat: StandardMaterial3D
 var _lights_t := 0.0
@@ -121,9 +121,9 @@ func build(game: Node, world_node: Node3D) -> void:
 	_haze_shader = load("res://shaders/haze_cone.gdshader")
 	_lamp_on = glow_mat(COOL, 4.0)
 	_lamp_off = mat(Color(0.1, 0.105, 0.11), 0.6)
-	_wall_mat = mat(Color(0.3, 0.31, 0.33), 0.9)
-	_hall_wall_mat = mat(Color(0.05, 0.052, 0.058), 0.85)
-	_ceil_mat = mat(Color(0.22, 0.225, 0.24), 0.9)
+	_wall_mat = surface_mat(Color(0.3, 0.31, 0.33), 1.0, 1.2)
+	_hall_wall_mat = surface_mat(Color(0.05, 0.052, 0.058), 0.0, 2.4)
+	_ceil_mat = surface_mat(Color(0.22, 0.225, 0.24), 1.0, 1.2)
 	_dark_mat = mat(Color(0.07, 0.072, 0.08), 0.8)
 	_shell = Node3D.new()
 	world.add_child(_shell)
@@ -164,6 +164,24 @@ func mat(albedo: Color, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
 	m.albedo_color = albedo
 	m.roughness = rough
 	m.metallic = metal
+	return m
+
+
+## Painted wall or tiled ceiling, with its joints and its dirt drawn by the shader.
+func surface_mat(colour: Color, rail: float, panel: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/surface.gdshader")
+	m.set_shader_parameter("colour", colour)
+	m.set_shader_parameter("rail", rail)
+	m.set_shader_parameter("panel", panel)
+	return m
+
+
+## The sides, top and back of a row of racks.
+func rack_body_mat(along_x: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/rack_body.gdshader")
+	m.set_shader_parameter("along_x", 1.0 if along_x else 0.0)
 	return m
 
 
@@ -642,7 +660,7 @@ func _build_corridor() -> void:
 func _rack_row(r: Room, x0: float, z: float, count: int, seed: float) -> void:
 	var body_mesh := BoxMesh.new()
 	body_mesh.size = Vector3(RACK_W - 0.012, RACK_H, RACK_D)
-	body_mesh.material = mat(Color(0.06, 0.06, 0.065), 0.55, 0.3)
+	body_mesh.material = rack_body_mat(true)
 	var bodies := MultiMesh.new()
 	bodies.transform_format = MultiMesh.TRANSFORM_3D
 	bodies.mesh = body_mesh
@@ -789,7 +807,7 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 
 	var body_mesh := BoxMesh.new()
 	body_mesh.size = Vector3(RACK_D, RACK_H, RACK_W - 0.012)
-	body_mesh.material = mat(Color(0.06, 0.06, 0.065), 0.55, 0.3)
+	body_mesh.material = rack_body_mat(false)
 	# rack fronts: one quad each, every LED drawn by the shader
 	var front_mat := ShaderMaterial.new()
 	front_mat.shader = _front_shader
@@ -937,11 +955,13 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 		haze.position = Vector3(cx, 1.62, z)
 		haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(_into_e if _into_e else r.extra).add_child(haze)
-		var strip := {"light": light, "mesh": mesh, "haze": haze, "z": z, "on": true, "full": (1.3 if is_b else 3.4) * (0.7 + 0.3 * jig.randf())}
+		var strip := {"light": light, "mesh": mesh, "haze": haze, "z": z, "on": true, "full": (1.3 if is_b else 3.4) * (0.7 + 0.3 * jig.randf()),
+			"out": false, "gain": 1.0, "k": 0.0, "glow": true, "a": a, "i": i, "x": cx}
 		# tubes fail and nobody has got to them yet; one or two hang from a single chain
 		if jig.randf() < 0.09 and not (story_aisle and z < 12.0):
 			strip["dead"] = true
 			strip["on"] = false
+			strip["glow"] = false
 			mesh.material_override = _lamp_off
 			haze.visible = false
 		if jig.randf() < 0.05:
@@ -998,7 +1018,7 @@ func light_strips(eye: Vector3, delta: float, whole_mid := false) -> void:
 						bay["m"].visible = see
 			for s: Dictionary in h["strips"][a]:
 				var k := 0.0
-				if s["on"]:
+				if s["on"] and not s["out"]:
 					var dz := absf(eye.z - float(s["z"]))
 					if dx < reach + 0.05:
 						k = clampf((36.0 - dz) / 6.0, 0.0, 1.0)
@@ -1006,8 +1026,9 @@ func light_strips(eye: Vector3, delta: float, whole_mid := false) -> void:
 					if at_end or above:
 						k = maxf(k, clampf((9.5 - dz) / 2.0, 0.0, 1.0) * clampf((30.0 - dx) / 6.0, 0.0, 1.0))
 				var l: OmniLight3D = s["light"]
+				s["k"] = k
 				l.visible = k > 0.01
-				l.light_energy = float(s["full"]) * k
+				l.light_energy = float(s["full"]) * k * float(s["gain"])
 
 
 func set_strip(hall: String, a: int, i: int, on: bool) -> void:
@@ -1016,11 +1037,40 @@ func set_strip(hall: String, a: int, i: int, on: bool) -> void:
 	if s["on"] == on or s.has("dead"):
 		return
 	s["on"] = on
-	if not on:
+	_strip_look(hall, s)
+
+
+## The air has its own say over a strip that the story has left on: `out` is a tube that
+## has failed for now, set by atmos.gd. A strip glows only when both agree.
+func strip_out(hall: String, s: Dictionary, out: bool) -> void:
+	if s["out"] == out or s.has("dead"):
+		return
+	s["out"] = out
+	_strip_look(hall, s)
+
+
+func _strip_look(hall: String, s: Dictionary) -> void:
+	var lit: bool = s["on"] and not s["out"]
+	if not lit:
 		s["light"].visible = false
-	s["haze"].visible = on
+		s["k"] = 0.0
+	s["haze"].visible = lit
 	_lights_t = 0.0
-	_swap(rooms["hall_" + hall], s["mesh"], h["strip_on"] if on else _lamp_off)
+	strip_glow(hall, s, lit)
+
+
+## Only the tube: lit or dark, here and in the floor. Used for the stutter of a failing one.
+func strip_glow(hall: String, s: Dictionary, lit: bool) -> void:
+	if s["glow"] == lit:
+		return
+	s["glow"] = lit
+	var m: Material = halls[hall]["strip_on"] if lit else _lamp_off
+	var mesh: MeshInstance3D = s["mesh"]
+	mesh.material_override = m
+	if not s.has("twin"):
+		s["twin"] = _twin(rooms["hall_" + hall], mesh)
+	if s["twin"]:
+		(s["twin"] as MeshInstance3D).material_override = m
 
 
 func set_hall_lit(hall: String, on: bool) -> void:

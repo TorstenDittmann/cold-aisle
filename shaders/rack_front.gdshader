@@ -12,15 +12,29 @@ uniform float cage = 0.0;         // 1 = every LED is teal (Cage 7 equipment)
 uniform float pulse_z = -100.0;   // world z of the travelling pulse
 uniform float pulse_gain = 0.0;
 
+// set by atmos.gd: three patches of the hall where the racks have gone dark (x, z, radius,
+// strength), and how unwell the hall is as a whole
+uniform vec4 dead0 = vec4(0.0, 0.0, 1.0, 0.0);
+uniform vec4 dead1 = vec4(0.0, 0.0, 1.0, 0.0);
+uniform vec4 dead2 = vec4(0.0, 0.0, 1.0, 0.0);
+uniform float unrest = 0.0;
+
 varying float rid;
 varying float wz;
+varying float wx;
+
+float gone(vec4 zone, vec2 at) {
+	return zone.w * smoothstep(zone.z, zone.z * 0.55, length(at - zone.xy));
+}
 
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 
 void vertex() {
 	// numbered by where the rack stands, so a row drawn in several pieces does not repeat
 	rid = floor(MODEL_MATRIX[3].z / 0.62) + floor(MODEL_MATRIX[3].x * 2.0) * 17.0 + 1.0 + seed;
-	wz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wz = w.z;
+	wx = MODEL_MATRIX[3].x;
 }
 
 void fragment() {
@@ -74,9 +88,10 @@ void fragment() {
 				float a2 = step(0.6, h1(dc * 5.0 + iu * 3.0 + rid + floor(TIME * 12.0 * h1(dc + iu))));
 				em += vec3(0.1, 1.0, 0.3) * smoothstep(0.34, 0.1, abs(du - 0.5)) * smoothstep(0.14, 0.04, abs(fv - 0.22)) * a2 * 1.8 * kk;
 			}
-			// the odd amber fault light
-			float fault = step(0.985, h1(iu * 3.7 + rid * 5.3));
-			em += vec3(1.0, 0.55, 0.1) * smoothstep(0.0038 + px, 0.001, length(vec2(u + 0.21, y))) * fault * 2.4 * kk * kk;
+			// the odd amber fault light; as the night goes wrong there are more, and they are red
+			float fault = step(0.985 - 0.13 * unrest, h1(iu * 3.7 + rid * 5.3));
+			float beat = mix(1.0, step(0.5, fract(TIME * 0.9 + h1(rid))), unrest);
+			em += mix(vec3(1.0, 0.55, 0.1), vec3(1.0, 0.1, 0.04), unrest) * smoothstep(0.0045 + px, 0.001, length(vec2(u + 0.21, y))) * fault * beat * (2.4 + 2.0 * unrest) * kk * kk;
 		} else {
 			// blanking panel
 			alb = vec3(0.035) * (0.7 + 0.3 * gap);
@@ -98,6 +113,11 @@ void fragment() {
 		rough = 0.6;
 	}
 	em *= 1.0 - dead * (1.0 - cage);
+	// a rack now and then loses its lights for a moment and gets them back
+	float drop = step(1.0 - 0.012 - 0.05 * unrest, h1(rid * 1.9 + floor(TIME * 2.5) * 0.37));
+	em *= 1.0 - 0.85 * drop * (1.0 - cage);
+	vec2 at = vec2(wx, wz);
+	em *= 1.0 - clamp(max(gone(dead0, at), max(gone(dead1, at), gone(dead2, at))), 0.0, 1.0);
 	em = mix(em, vec3(0.1, 0.9, 0.78) * dot(em, vec3(0.4)), cage);
 	// teal light bar on the door edge, with a slow idle wave and the story pulse
 	// by coverage, so that far away the bar dims instead of breaking into dashes

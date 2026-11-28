@@ -8,6 +8,8 @@ const BED_DB := {"bed_room": -14.0, "bed_hall_a": -5.0, "bed_hall_b": -4.0, "bed
 var duck := 0.0          # 0..1: the fans stall as the figure comes close
 var silenced := false    # true after the emergency power-off
 var volume := 0.8        # the player's setting, 0..1
+var wrong := 0.0         # 0..1: the hum sags and a note that does not belong comes up under it
+var hush := 0.0          # 0..1: standing among racks that have stopped
 
 var _streams := {}
 var _beds := {}          # name -> AudioStreamPlayer
@@ -20,6 +22,10 @@ var _deep: AudioStreamPlayer   # a recorded room tone under the machine halls
 var _deep_lv := 0.0
 var _far_t := 12.0             # until the next sound from somewhere else in the building
 var _static: AudioStreamPlayer
+var _wrong: AudioStreamPlayer
+var _wrong_lv := 0.0
+var _pitch := 1.0
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +41,7 @@ func _ready() -> void:
 	_alarm = _looper("alarm")
 	_deep = _looper("bed_deep")
 	_static = _looper("static")
+	_wrong = _looper("hum_wrong")
 	for i in 10:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -67,6 +74,15 @@ func play(name: String, db := 0.0, pitch := 1.0) -> void:
 	p.volume_db = db
 	p.pitch_scale = pitch
 	p.play()
+
+
+## A stream by name, for the sounds atmos.gd places in the hall.
+func stream(name: String, loop := false) -> AudioStream:
+	if not _streams.has(name):
+		return null
+	if loop:
+		(_streams[name] as AudioStreamOggVorbis).loop = true
+	return _streams[name]
 
 
 func step(perforated: bool, jogging: bool, crouching: bool) -> void:
@@ -105,6 +121,19 @@ func _process(delta: float) -> void:
 		_deep.volume_db = -15.0 + linear_to_db(_deep_lv * (1.0 - duck * 0.5))
 	elif _deep.playing:
 		_deep.stop()
+	_t += delta
+	_wrong_lv = move_toward(_wrong_lv, wrong if big else 0.0, delta * 0.3)
+	if _wrong_lv > 0.02:
+		if not _wrong.playing:
+			_wrong.play()
+		_wrong.volume_db = -30.0 + 20.0 * _wrong_lv + linear_to_db(maxf(0.05, 1.0 - duck * 0.5))
+	elif _wrong.playing:
+		_wrong.stop()
+	# the fans sag a little and wander as the night goes on
+	var pitch := 1.0 - 0.055 * wrong + 0.012 * wrong * sin(_t * 0.31)
+	var retune := absf(pitch - _pitch) > 0.004
+	if retune:
+		_pitch = pitch
 	if _bed != "":
 		_far_t -= delta
 		if _far_t <= 0.0:
@@ -114,7 +143,9 @@ func _process(delta: float) -> void:
 		var p: AudioStreamPlayer = _beds[name]
 		var want := 1.0 if (name == _bed and not silenced) else 0.0
 		_level[name] = move_toward(_level[name], want, delta * (0.5 if silenced else 1.2))
-		var lv: float = _level[name] * (1.0 - duck)
+		var lv: float = _level[name] * (1.0 - duck) * (1.0 - 0.6 * hush)
+		if retune:
+			p.pitch_scale = _pitch
 		if lv <= 0.001:
 			if p.playing:
 				p.stop()
