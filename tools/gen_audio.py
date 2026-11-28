@@ -139,5 +139,46 @@ def main():
     print("wrote", len(os.listdir(OUT)), "files to audio/")
 
 
+def atmos():
+    """The sounds that have a place in the hall: python3 tools/gen_audio.py atmos"""
+    global rng
+    rng = np.random.default_rng(23)
+    L = 6.0
+    n = int(SR * L)
+    t = np.arange(n) / SR
+    # two banks of server fans heard close to: a whirr with blade tones in it
+    for i, (base, lo, hi) in enumerate([(233.0, 260, 2600), (196.0, 200, 1900)]):
+        air = noise_loop(L, lambda f: band(f, lo, hi, 1.0) / f ** 0.5)
+        blades = tone_loop(L, [(base, 1.0), (base * 2.01, 0.5), (base * 3.02, 0.22), (base * 0.5, 0.5), (base * 1.07, 0.3)])
+        wob = 1.0 + 0.12 * np.sin(2 * np.pi * t * (2.0 / L)) + 0.06 * np.sin(2 * np.pi * t * (7.0 / L))
+        save("fan%d" % i, norm(air) * 0.8 * wob + norm(blades) * 0.2, 0.5)
+    # the hum going wrong: two low notes too close together, and a third that does not belong
+    wrong = tone_loop(8.0, [(51.0, 1.0), (54.25, 0.9), (72.1, 0.5), (102.5, 0.25), (153.4, 0.1)])
+    wrong *= 0.7 + 0.3 * np.sin(2 * np.pi * np.arange(wrong.size) / wrong.size * 3)
+    save("hum_wrong", wrong + noise_loop(8.0, lambda f: band(f, 40, 240, 1.5) / f ** 0.5) * 0.02 * np.max(np.abs(wrong)), 0.6)
+    # a tube that is about to go: mains buzz with a crackle on it
+    m = int(SR * 3.0)
+    tt = np.arange(m) / SR
+    buzz = np.sign(np.sin(2 * np.pi * 100 * tt)) * 0.5 + np.sin(2 * np.pi * 200 * tt) * 0.3
+    buzz = filt(buzz, 90, 2400)
+    crack = filt(rng.normal(size=m), 1500, 7000) * (rng.random(m) > 0.9992).astype(float)
+    crack = np.convolve(crack, np.exp(-np.arange(200) / 30.0), mode="same")
+    save("buzz", norm(buzz) * 0.6 + norm(crack) * 0.5, 0.4)
+    # air through a floor grille
+    save("hiss", noise_loop(4.0, lambda f: band(f, 1800, 9000, 1.0) / f ** 0.2)
+         * (0.75 + 0.25 * np.sin(2 * np.pi * np.arange(int(SR * 4.0)) / (SR * 4.0) * 3)), 0.3)
+    # a rack door moving on its hinge when it thinks nobody is looking
+    def creak(tc, nc):
+        f = 520 + 180 * np.sin(2 * np.pi * 2.3 * tc) + 90 * tc
+        saw = 2 * ((np.cumsum(f) / SR) % 1.0) - 1
+        return filt(saw, 300, 3200) * np.sin(np.pi * np.minimum(tc / 0.7, 1.0)) ** 2 * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * tc))
+    save("creak", shot(0.75, creak), 0.35)
+    print("wrote the hall sounds")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "atmos":
+        atmos()
+    else:
+        main()

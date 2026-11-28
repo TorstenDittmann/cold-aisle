@@ -28,6 +28,7 @@ var terminal: Control
 var cctv: Control
 var touch: Control
 var hands: Node3D
+var atmos: Node3D
 var post_mat: ShaderMaterial
 var env: Environment
 
@@ -94,6 +95,10 @@ func _ready() -> void:
 	story.set_script(load("res://scripts/story.gd"))
 	story.setup(self)
 	add_child(story)
+	atmos = Node3D.new()
+	atmos.set_script(load("res://scripts/atmos.gd"))
+	world.add_child(atmos)
+	atmos.setup(self)
 	_load_settings()
 	get_viewport().size_changed.connect(_fit_view)
 	_fit_view()
@@ -180,6 +185,7 @@ func footstep(jogging: bool, crouching: bool) -> void:
 			if absf(player.global_position.x - kit.aisle_x(hall, a)) < 0.66:
 				perforated = true
 	sound.step(perforated, jogging, crouching)
+	atmos.on_step(perforated)
 
 
 func show_all_rooms(on: bool) -> void:
@@ -788,6 +794,10 @@ func _apply_test_args() -> bool:
 	for a: String in raw:
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("dread"):
+		atmos.force_dread = float(args["dread"])
+	if args.has("calm"):
+		atmos.calm = true
 	if args.has("speed"):
 		Engine.time_scale = float(args["speed"])
 	if args.has("walktest"):
@@ -872,6 +882,18 @@ func _shot(args: Dictionary) -> void:
 		story._ending(args["ending"])
 	if args.has("wake"):
 		player.wake()
+	if args.has("watcher"):
+		var v3: PackedStringArray = args["watcher"].split(",")
+		atmos.show_watcher(Vector3(float(v3[0]), 0, float(v3[1])))
+	if args.has("frames"):
+		# walk forward and save a run of frames, to look for shimmer in motion
+		player.auto_dir = -player.global_transform.basis.z
+		await get_tree().create_timer(float(args.get("wait", "1.5"))).timeout
+		for i in int(args["frames"]):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(String(args["out"]).replace(".png", "_%02d.png" % i))
+		get_tree().quit()
+		return
 	await get_tree().create_timer(float(args.get("wait", "1.5"))).timeout
 	print("draw calls: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"  primitives: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
