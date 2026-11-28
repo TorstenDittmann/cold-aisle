@@ -72,6 +72,29 @@ const engine = new Engine(GODOT_CONFIG);
 	};
 	// On a phone, the first touch takes the whole screen and turns it sideways.
 	// This has to run inside the touch handler itself or the browser refuses.
+	// The game's FULLSCREEN switch sets coldAisleFs; the next lift of a finger or key acts on it.
+	let auto = true;
+	window.coldAisleFs = 0;
+	window.coldAisleCanFs = function () {
+		const el = document.documentElement;
+		return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+	};
+	window.coldAisleIsFs = function () {
+		return !!(document.fullscreenElement || document.webkitFullscreenElement) || window.navigator.standalone === true;
+	};
+	function onGesture(ev) {
+		if (window.coldAisleFs) {
+			window.coldAisleFs = 0;
+			if (document.fullscreenElement || document.webkitFullscreenElement) {
+				auto = false;
+				(document.exitFullscreen || document.webkitExitFullscreen).call(document);
+			} else {
+				goFullscreen();
+			}
+		} else if (ev.type === 'touchend' && auto) {
+			goFullscreen();
+		}
+	}
 	function goFullscreen() {
 		const el = document.documentElement;
 		const active = document.fullscreenElement || document.webkitFullscreenElement;
@@ -85,7 +108,7 @@ const engine = new Engine(GODOT_CONFIG);
 			if (done && done.then) { done.then(lock).catch(function () {}); } else { lock(); }
 		} catch (e) { /* not allowed here; play in the page */ }
 	}
-	document.addEventListener('touchend', goFullscreen, { passive: true });
+	for (const t of ['touchend', 'mouseup', 'keyup']) { document.addEventListener(t, onGesture, { passive: true }); }
 	show(0);
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.length !== 0) {
