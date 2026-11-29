@@ -8,10 +8,13 @@ extends Node3D
 ##   below     someone standing in the reflection in the floor, and nobody above it
 ##   corridor  a figure at the far end of the corridor, between two flickers of the lamps
 ##   prints    bare wet footprints that cross the aisle in front of you and stop at a rack
+##   screen    on the camera wall, one feed has someone standing in it until it next redraws
 ##   desk      the chair at the security desk has turned to face the door while you were out
 
 const Kit := preload("res://scripts/build.gd")
 const MOMENTS := ["chair", "below", "corridor", "prints"]
+## Where someone can stand in front of a camera: CAM 02 corridor, 05 UPS room, 01 dock.
+const ON_CAMERA := [Vector3(-2.5, 0, -4.3), Vector3(22.6, 0, -8.6), Vector3(-5.4, 0, -8.6)]
 
 var atmos: Node3D
 var game: Node
@@ -32,7 +35,9 @@ var _below: Node3D
 var _prints: Node3D
 var _print_mat: ShaderMaterial
 var _away_t := 0.0
-var _desk_yaw := 0.0
+var _screen_t := 0.0
+var _screened := false
+var force_spot := -1   # tests
 
 
 func setup(a: Node3D) -> void:
@@ -124,6 +129,19 @@ func run(delta: float) -> void:
 		call("_run_" + _now, delta)
 		return
 	_wait -= delta
+	if game.cctv.is_open and force in ["", "screen"]:
+		# at the camera wall: a few seconds in, never twice in one sitting
+		_screen_t += delta
+		if _screen_t > 3.5 and _act() >= 2 and int(_count.get("screen", 0)) < 3 and not _screened:
+			_screened = true
+			force = "screen"
+		elif _screened and _now == "":
+			force = ""
+	else:
+		_screen_t = 0.0
+		_screened = false
+		if force == "screen":
+			force = ""
 	if _wait > 0.0 and force == "":
 		return
 	var order: Array = MOMENTS.duplicate()
@@ -340,6 +358,23 @@ func _lamps(pattern: Array, change: Callable) -> void:
 		on = not on
 	for k in r.lamps.size():
 		kit.set_lamp("corridor", k, r.lit)
+
+
+# ---------------------------------------------------------------- on the camera wall
+
+func _start_screen() -> bool:
+	if not game.cctv.is_open:
+		return false
+	var at: Vector3 = ON_CAMERA[int(force_spot) if force_spot >= 0 else randi() % ON_CAMERA.size()]
+	_figure.position = at
+	_figure.visible = true
+	return true
+
+
+func _run_screen(_delta: float) -> void:
+	if _age > 3.2 or not game.cctv.is_open:
+		_end()
+		_wait = minf(_wait, 60.0)
 
 
 # ---------------------------------------------------------------- footprints

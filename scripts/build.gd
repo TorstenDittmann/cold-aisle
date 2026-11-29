@@ -1353,6 +1353,22 @@ func _build_cage(r: Room, h: Dictionary) -> void:
 	box(r, Vector3(x0 + 2.9, 0.25, cz), Vector3(0.45, 0.5, 0.45), mat(Color(0.05, 0.05, 0.055), 0.8), layers)
 	box(r, Vector3(x0 + 3.14, 0.75, cz), Vector3(0.06, 0.6, 0.42), mat(Color(0.05, 0.05, 0.055), 0.8), layers)
 	usable("console7", Vector3(x0 + 2.2, 1.0, cz), Vector3(0.6, 1.2, 1.3))
+	# what the tenant left: a keyboard and a cold mug, a jacket on the chair, cases never unpacked
+	var case_m := mat(Color(0.07, 0.075, 0.08), 0.5, 0.3)
+	var edge := mat(Color(0.34, 0.35, 0.37), 0.4, 0.7)
+	box(r, Vector3(x0 + 2.12, 0.915, cz), Vector3(0.16, 0.025, 0.44), mat(Color(0.04, 0.04, 0.045), 0.7), layers)
+	cyl(r, Vector3(x0 + 1.85, 0.945, cz + 0.47), 0.042, 0.09, mat(Color(0.6, 0.6, 0.57), 0.4)).layers = layers
+	box(r, Vector3(x0 + 3.2, 0.8, cz), Vector3(0.08, 0.52, 0.5), mat(Color(0.05, 0.06, 0.05), 0.95), layers)
+	for c: Array in [[Vector3(x1 - 2.0, 0.3, z1 - 0.55), Vector3(1.1, 0.6, 0.7), 0.0], [Vector3(x1 - 2.05, 0.82, z1 - 0.58), Vector3(0.9, 0.44, 0.6), 0.12], [Vector3(x1 - 3.3, 0.24, z1 - 0.5), Vector3(0.8, 0.48, 0.55), -0.2]]:
+		var cm := box(r, c[0], c[1], case_m, layers)
+		cm.rotation.y = c[2]
+		var lid := box(r, c[0] + Vector3(0, c[1].y * 0.18, 0), c[1] * Vector3(1.02, 0.07, 1.03), edge, layers)
+		lid.rotation.y = c[2]
+	solid(Vector3(x1 - 2.4, 0.5, z1 - 0.55), Vector3(2.6, 1.0, 0.8))
+	# a tray over the racks, and the trunks that drop into them
+	box(r, Vector3(x1 - RACK_D * 0.5, 2.82, z0 + 1.8 + 3.5 * RACK_W), Vector3(0.5, 0.05, 8 * RACK_W + 0.6), edge, layers)
+	for i in 4:
+		box(r, Vector3(x1 - RACK_D * 0.5 + 0.1, (RACK_H + 2.8) * 0.5, z0 + 1.8 + (i * 2 + 0.5) * RACK_W), Vector3(0.12, 2.8 - RACK_H, 0.12), mat(Color(0.04, 0.16, 0.16), 0.7), layers)
 	props["cage_light"] = omni(r, Vector3(x0 + 3.0, 2.6, cz + 0.3), TEAL, 2.6, 7.5, layers)
 	floor_hatch(r, "hatch_cage", Vector3(x0 + 1.2, 0.0, z1 - 1.3), layers, 2.2)
 	usable("hatch_cage", Vector3(x0 + 1.2, 0.15, z1 - 1.3), Vector3(0.7, 0.3, 0.7))
@@ -1482,6 +1498,50 @@ func _build_chillers() -> void:
 	usable("chiller2", Vector3(33.0 + dx, 1.5, 2.8), Vector3(0.4, 0.9, 0.7))
 	props["note1"] = prop(r, Vector3(33.08 + dx, 1.3, 4.4), Vector3(0.01, 0.22, 0.16), mat(Color(0.7, 0.68, 0.6), 0.9))
 	usable("note1", Vector3(33.0 + dx, 1.3, 4.4), Vector3(0.3, 0.5, 0.4))
+	# the pump side: two duty pumps on the west wall, risers up to the headers, a pressure vessel
+	var motor := mat(Color(0.1, 0.19, 0.27), 0.45, 0.35)
+	var iron := mat(Color(0.13, 0.135, 0.145), 0.6, 0.5)
+	var dial := mat(Color(0.78, 0.78, 0.74), 0.5)
+	var wheel := mat(Color(0.5, 0.07, 0.05), 0.5, 0.2)
+	var band := mat(Color(0.62, 0.5, 0.1), 0.6)
+	for i in 2:
+		var pz := 1.2 + i * 3.4
+		var px := 28.75 + dx
+		box(r, Vector3(px, 0.07, pz), Vector3(0.62, 0.14, 1.3), iron)
+		cyl(r, Vector3(px, 0.42, pz + 0.3), 0.2, 0.6, motor).rotation.x = PI * 0.5
+		cyl(r, Vector3(px, 0.42, pz + 0.63), 0.215, 0.04, iron).rotation.x = PI * 0.5
+		cyl(r, Vector3(px, 0.42, pz - 0.28), 0.26, 0.24, iron).rotation.x = PI * 0.5
+		cyl(r, Vector3(px, 0.42, pz - 0.05), 0.07, 0.3, steel).rotation.x = PI * 0.5
+		box(r, Vector3(px, 1.72, pz - 0.28), Vector3(0.16, 2.2, 0.16), pipe)
+		box(r, Vector3(px, 0.78, pz - 0.28), Vector3(0.26, 0.05, 0.26), steel)
+		box(r, Vector3(px, 1.5, pz - 0.28), Vector3(0.24, 0.2, 0.24), iron)
+		cyl(r, Vector3(px + 0.2, 1.5, pz - 0.28), 0.13, 0.03, wheel).rotation.z = PI * 0.5
+		cyl(r, Vector3(px + 0.1, 2.0, pz - 0.28), 0.085, 0.05, iron).rotation.z = PI * 0.5
+		cyl(r, Vector3(px + 0.13, 2.0, pz - 0.28), 0.07, 0.01, dial).rotation.z = PI * 0.5
+		solid(Vector3(px, 0.6, pz), Vector3(0.62, 1.2, 1.3))
+		sign_text(r, "P-%d" % (i + 1), Vector3(px + 0.33, 0.42, pz + 0.3), Basis(Vector3.UP, PI * 0.5), 0.0018)
+	cyl(r, Vector3(28.75 + dx, 0.85, 8.0), 0.36, 1.5, mat(Color(0.34, 0.1, 0.07), 0.55, 0.2))
+	cyl(r, Vector3(28.75 + dx, 1.68, 8.0), 0.36, 0.16, mat(Color(0.34, 0.1, 0.07), 0.55, 0.2), 0.18)
+	cyl(r, Vector3(28.75 + dx, 0.05, 8.0), 0.3, 0.1, iron)
+	box(r, Vector3(28.75 + dx, 2.25, 8.0), Vector3(0.1, 1.0, 0.1), pipe)
+	solid(Vector3(28.75 + dx, 0.9, 8.0), Vector3(0.72, 1.8, 0.72))
+	# flow bands on the headers, a floor gully, and the walkway painted on the floor
+	for bz: float in [-1.4, 2.6, 6.2]:
+		for hx: float in [28.25, 28.7]:
+			box(r, Vector3(hx + dx, 2.8, bz), Vector3(0.24, 0.24, 0.14), band)
+	box(r, Vector3(31.6 + dx, 0.004, 6.4), Vector3(0.5, 0.008, 0.5), mat(Color(0.03, 0.03, 0.035), 0.4, 0.6))
+	var paint := mat(Color(0.42, 0.35, 0.09), 0.75)
+	for lx: float in [29.75, 32.75]:
+		box(r, Vector3(lx + dx, 0.003, 3.7), Vector3(0.2, 0.006, 11.6), paint)
+	# the plant's controls by the door
+	var px0 := 33.2 + dx
+	var pz0 := -END_PAD + 0.12
+	box(r, Vector3(px0, 1.5, pz0), Vector3(0.9, 1.2, 0.22), mat(Color(0.3, 0.31, 0.33), 0.5, 0.3))
+	prop(r, Vector3(px0, 1.72, pz0 + 0.115), Vector3(0.36, 0.22, 0.01), glow_mat(Color(0.12, 0.3, 0.2), 1.1))
+	for k in 4:
+		prop(r, Vector3(px0 - 0.3 + k * 0.2, 1.36, pz0 + 0.115), Vector3(0.05, 0.05, 0.02), glow_mat(AMBER if k == 1 else Color(0.1, 1.0, 0.35), 2.2))
+	sign_text(r, "PLANT CONTROL", Vector3(px0, 2.02, pz0 + 0.12), Basis.IDENTITY, 0.0018)
+	sign_text(r, "EAR PROTECTION\nBEYOND THIS POINT", Vector3(31.6 + dx, 2.1, pz0 - 0.1), Basis.IDENTITY, 0.002, Color(0.2, 0.35, 0.6))
 	spots["chillers"] = [Vector3(31.6 + dx, 0.02, 3.3), -PI * 0.5]
 
 

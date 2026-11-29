@@ -68,6 +68,7 @@ var _hint_t := 0.0
 var _title: Control
 var _title_info: Label
 var _pause: Label
+var _pause_bg: ColorRect
 var _turn: Label
 var _ending: Control
 var _ending_text: RichTextLabel
@@ -123,8 +124,9 @@ func _process(delta: float) -> void:
 		paused = started and not test_mode and not in_scene and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
 	player.frozen = paused or hold or hands.hold or in_scene or terminal.is_open or cctv.is_open or not started
 	_pause.visible = paused and not touch.active and not _ending.visible
+	_pause_bg.visible = _pause.visible
 	if _pause.visible:
-		_pause.text = "PAUSED\nclick to go back in\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF        fullscreen\nF3       frame stats\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
+		_pause.text = "HALDEN DC-3  ·  NIGHT SHIFT  ·  PAUSED\n\nclick to go back in\n\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF        fullscreen\nF3       frame stats\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
 			player.sens, int(round(sound.volume * 100.0)), _rows_i + 1]
 	var win := get_viewport().get_visible_rect().size
 	_turn.visible = touch.active and win.y > win.x
@@ -709,6 +711,13 @@ func _build_lens_and_hud() -> void:
 	_hud.add_child(cctv)
 	cctv.build(self, _mono)
 
+	# paused: the hall goes dark behind the settings, so they can be read
+	_pause_bg = ColorRect.new()
+	_pause_bg.color = Color(0.008, 0.012, 0.016, 0.78)
+	_pause_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_bg.visible = false
+	_hud.add_child(_pause_bg)
 	_pause = _label(15, INK, HORIZONTAL_ALIGNMENT_LEFT)
 	_anchor(_pause, Control.PRESET_CENTER, Vector2(0, 0))
 	_pause.visible = false
@@ -724,6 +733,27 @@ func _build_lens_and_hud() -> void:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title.add_child(shade)
+	# darker on the side the words sit on, so they read over any frame of the hall
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0, 0, 0, 0.72))
+	grad.set_color(1, Color(0, 0, 0, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 64
+	gt.height = 4
+	var side := TextureRect.new()
+	side.texture = gt
+	side.set_anchors_preset(Control.PRESET_FULL_RECT)
+	side.anchor_right = 0.62
+	side.stretch_mode = TextureRect.STRETCH_SCALE
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.add_child(side)
+	var rule := ColorRect.new()
+	rule.color = Color(AMBER.r, AMBER.g, AMBER.b, 0.85)
+	rule.position = Vector2(84, 276)
+	rule.size = Vector2(56, 2)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.add_child(rule)
 	var name_l := _label(64, INK, HORIZONTAL_ALIGNMENT_LEFT, _title)
 	name_l.text = "COLD AISLE"
 	name_l.position = Vector2(80, 150)
@@ -913,6 +943,8 @@ func _shot(args: Dictionary) -> void:
 		atmos.show_watcher(Vector3(float(v3[0]), 0, float(v3[1])))
 	if args.has("uncanny"):
 		atmos.uncanny.force = args["uncanny"]
+	if args.has("spot"):
+		atmos.uncanny.force_spot = int(args["spot"])
 	if args.has("frames"):
 		# walk forward and save a run of frames, to look for shimmer in motion
 		player.auto_dir = -player.global_transform.basis.z
