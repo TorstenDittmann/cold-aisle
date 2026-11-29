@@ -911,6 +911,8 @@ func _shot(args: Dictionary) -> void:
 	if args.has("watcher"):
 		var v3: PackedStringArray = args["watcher"].split(",")
 		atmos.show_watcher(Vector3(float(v3[0]), 0, float(v3[1])))
+	if args.has("uncanny"):
+		atmos.uncanny.force = args["uncanny"]
 	if args.has("frames"):
 		# walk forward and save a run of frames, to look for shimmer in motion
 		player.auto_dir = -player.global_transform.basis.z

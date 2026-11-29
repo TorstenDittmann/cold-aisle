@@ -147,6 +147,7 @@ func build(game: Node, world_node: Node3D) -> void:
 	_build_walls()
 	_build_doors()
 	_build_small_rooms()
+	_dress_rooms()
 	_build_corridor()
 	_dress_corridor()
 	_build_hall("a", 0.0, 0, false)
@@ -310,7 +311,7 @@ func lamp(r: Room, x: float, z: float, energy := 5.0, rng := 8.0, along_x := tru
 	for e: float in [-1.0, 1.0]:
 		var cap := Vector3(0.03, 0.09, 0.2) if along_x else Vector3(0.2, 0.09, 0.03)
 		box(r, Vector3(x, CEIL_Y - 0.05, z) + (Vector3(e * 0.62, 0, 0) if along_x else Vector3(0, 0, e * 0.62)), cap, _dark_mat)
-	var l := omni(r, Vector3(x, CEIL_Y - 0.3, z), COOL, energy, rng, r.layers)
+	var l := omni(r, Vector3(x, CEIL_Y - 0.3, z), COOL, energy * 1.5, rng * 1.15, r.layers)
 	r.lamps.append({"light": l, "mesh": mesh})
 
 
@@ -589,8 +590,16 @@ func _build_small_rooms() -> void:
 	# the chair, pushed back as if someone has just got up
 	var seat := mat(Color(0.045, 0.047, 0.055), 0.85)
 	var chair := Vector3(5.5, 0.0, -10.05)
-	box(sec, chair + Vector3(0, 0.47, 0), Vector3(0.48, 0.08, 0.46), seat)
-	box(sec, chair + Vector3(0.03, 0.82, 0.24), Vector3(0.44, 0.52, 0.06), seat).rotation = Vector3(0.12, 0.25, 0)
+	var seat_top := Node3D.new()   # the part that swivels
+	seat_top.position = chair
+	seat_top.rotation.y = 0.25
+	sec.visual.add_child(seat_top)
+	props["desk_chair"] = seat_top
+	box_in(seat_top, Vector3(0, 0.47, 0), Vector3(0.48, 0.08, 0.46), seat, sec.layers)
+	box_in(seat_top, Vector3(0, 0.82, 0.24), Vector3(0.44, 0.52, 0.06), seat, sec.layers).rotation.x = 0.12
+	for e: float in [-1.0, 1.0]:
+		box_in(seat_top, Vector3(e * 0.27, 0.66, -0.02), Vector3(0.05, 0.03, 0.3), seat, sec.layers)
+		box_in(seat_top, Vector3(e * 0.27, 0.57, 0.08), Vector3(0.03, 0.18, 0.03), steel, sec.layers)
 	box(sec, chair + Vector3(0, 0.24, 0), Vector3(0.06, 0.42, 0.06), steel)
 	for turn: float in [0.0, 1.05, 2.1]:
 		box(sec, chair + Vector3(0, 0.04, 0), Vector3(0.62, 0.04, 0.06), steel).rotation.y = turn + 0.3
@@ -674,6 +683,116 @@ func _build_small_rooms() -> void:
 	prop(ups, Vector3(18.23, 1.4, -8.0), Vector3(0.02, 0.3, 0.22), mat(Color(0.72, 0.7, 0.62), 0.9))
 	sign_text(ups, "BREAKER LOG", Vector3(18.26, 1.7, -8.0), Basis(Vector3.UP, PI * 0.5), 0.0009)
 	usable("ups_log", Vector3(18.35, 1.4, -8.0), Vector3(0.3, 0.5, 0.4))
+
+
+func cyl(r: Room, pos: Vector3, radius: float, height: float, m: Material, top := -1.0) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = radius
+	mesh.top_radius = radius if top < 0.0 else top
+	mesh.height = height
+	mesh.radial_segments = 12
+	mesh.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.position = pos
+	mi.layers = r.layers
+	r.visual.add_child(mi)
+	return mi
+
+
+## A fire extinguisher on its bracket. `out` points away from the wall it hangs on.
+func _extinguisher(r: Room, at: Vector3, out: Vector3) -> void:
+	var red := mat(Color(0.5, 0.05, 0.035), 0.35, 0.2)
+	var black := mat(Color(0.03, 0.03, 0.035), 0.6)
+	var p := at + out * 0.1
+	cyl(r, p + Vector3(0, 0.27, 0), 0.075, 0.5, red)
+	cyl(r, p + Vector3(0, 0.55, 0), 0.075, 0.07, red, 0.03)
+	cyl(r, p + Vector3(0, 0.62, 0), 0.025, 0.08, black)
+	prop(r, p + Vector3(0, 0.67, 0) + out * 0.03, Vector3(0.04, 0.025, 0.04) + out.abs() * 0.08, black)
+	prop(r, p + Vector3(0, 0.3, 0) + out * 0.077, Vector3(0.09, 0.14, 0.09) - out.abs() * 0.085, mat(Color(0.75, 0.74, 0.7), 0.7))
+	prop(r, at + Vector3(0, 0.3, 0) + out * 0.012, Vector3(0.16, 0.5, 0.16) - out.abs() * 0.14, mat(Color(0.2, 0.2, 0.21), 0.5, 0.5))
+	# and the sign over it
+	var cross := Vector3(out.z, 0, -out.x).abs()
+	prop(r, at + Vector3(0, 1.15, 0) + out * 0.008, cross * 0.22 + Vector3(0, 0.22, 0) + out.abs() * 0.012, mat(Color(0.55, 0.06, 0.04), 0.6))
+	prop(r, at + Vector3(0, 1.15, 0) + out * 0.016, cross * 0.06 + Vector3(0, 0.12, 0) + out.abs() * 0.004, mat(Color(0.8, 0.8, 0.78), 0.6))
+
+
+## The things on the walls that say people work here: boards, signs, a coat, a clock.
+func _dress_rooms() -> void:
+	var white := mat(Color(0.62, 0.64, 0.63), 0.3)
+	var alu := mat(Color(0.4, 0.41, 0.43), 0.35, 0.7)
+	var dark := mat(Color(0.04, 0.042, 0.05), 0.6)
+	var grey := mat(Color(0.26, 0.27, 0.29), 0.5, 0.3)
+	var yellow := mat(Color(0.75, 0.56, 0.05), 0.6)
+	var ink := Color(0.06, 0.07, 0.09)
+	var east := Basis(Vector3.UP, PI * 0.5)    # on a west wall, facing east
+	var west := Basis(Vector3.UP, -PI * 0.5)
+	var south := Basis(Vector3.UP, PI)         # on a north wall, facing into the room
+
+	var sec: Room = rooms["security"]
+	# the rota board: two names, and one of them has been on nights for a long time
+	prop(sec, Vector3(1.325, 1.6, -7.1), Vector3(0.03, 1.0, 1.5), white)
+	for e: float in [-1.0, 1.0]:
+		prop(sec, Vector3(1.33, 1.6 + e * 0.51, -7.1), Vector3(0.04, 0.03, 1.54), alu)
+		prop(sec, Vector3(1.33, 1.6, -7.1 + e * 0.76), Vector3(0.04, 1.05, 0.03), alu)
+	prop(sec, Vector3(1.35, 1.07, -7.1), Vector3(0.07, 0.02, 0.9), alu)
+	prop(sec, Vector3(1.36, 1.095, -7.35), Vector3(0.03, 0.025, 0.11), mat(Color(0.05, 0.1, 0.4), 0.5))
+	prop(sec, Vector3(1.36, 1.095, -6.9), Vector3(0.05, 0.03, 0.12), dark)
+	sign_text(sec, "ROTA  WK 47", Vector3(1.345, 1.97, -7.1), east, 0.0018, ink)
+	sign_text(sec, "DAYS    0412 OKAFOR\nLATES   0409 LINDQVIST\nNIGHTS  0388 MARSH\nNIGHTS  0388 MARSH\nNIGHTS  0388 MARSH\nNIGHTS  0417", Vector3(1.345, 1.5, -7.1), east, 0.0014, ink)
+	# a clock that is right, a key cabinet, first aid, and somebody's jacket
+	cyl(sec, Vector3(2.9, 2.5, -6.13), 0.17, 0.04, dark).rotation.x = PI * 0.5
+	cyl(sec, Vector3(2.9, 2.5, -6.155), 0.15, 0.01, white).rotation.x = PI * 0.5
+	prop(sec, Vector3(2.9, 2.55, -6.165), Vector3(0.012, 0.11, 0.004), dark)
+	prop(sec, Vector3(2.94, 2.5, -6.165), Vector3(0.08, 0.012, 0.004), dark)
+	prop(sec, Vector3(8.92, 1.5, -8.7), Vector3(0.1, 0.55, 0.42), grey)
+	prop(sec, Vector3(8.865, 1.5, -8.53), Vector3(0.01, 0.06, 0.03), alu)
+	sign_text(sec, "KEYS", Vector3(8.86, 1.86, -8.7), west, 0.0014)
+	prop(sec, Vector3(8.93, 1.55, -9.8), Vector3(0.1, 0.3, 0.36), mat(Color(0.05, 0.32, 0.14), 0.5))
+	prop(sec, Vector3(8.875, 1.55, -9.8), Vector3(0.006, 0.16, 0.05), white)
+	prop(sec, Vector3(8.875, 1.55, -9.8), Vector3(0.006, 0.05, 0.16), white)
+	prop(sec, Vector3(8.94, 1.82, -7.3), Vector3(0.05, 0.03, 0.5), alu)
+	var hi := mat(Color(0.75, 0.3, 0.03), 0.8)
+	prop(sec, Vector3(8.87, 1.42, -7.3), Vector3(0.1, 0.78, 0.46), hi)
+	for sy: float in [1.2, 1.32]:
+		prop(sec, Vector3(8.815, sy, -7.3), Vector3(0.006, 0.05, 0.465), mat(Color(0.7, 0.72, 0.72), 0.25, 0.6))
+	prop(sec, Vector3(8.83, 1.84, -7.3), Vector3(0.14, 0.05, 0.3), hi)
+	cyl(sec, Vector3(2.75, 0.19, -11.4), 0.15, 0.38, dark, 0.18)
+	_extinguisher(sec, Vector3(6.6, 0.75, -6.1), Vector3(0, 0, -1))
+
+	var mmr: Room = rooms["mmr"]
+	prop(mmr, Vector3(11.0, 1.9, -6.115), Vector3(1.0, 0.4, 0.012), yellow)
+	sign_text(mmr, "NO PATCHING\nWITHOUT A TICKET", Vector3(11.0, 1.9, -6.125), south, 0.0015, ink)
+	prop(mmr, Vector3(9.34, 1.4, -8.0), Vector3(0.08, 0.26, 0.18), grey)
+	prop(mmr, Vector3(9.39, 1.44, -8.0), Vector3(0.04, 0.2, 0.05), dark)
+	prop(mmr, Vector3(9.37, 1.12, -7.97), Vector3(0.012, 0.36, 0.012), dark)
+	sign_text(mmr, "NOC 7000", Vector3(9.33, 1.66, -8.0), east, 0.0014)
+	_extinguisher(mmr, Vector3(15.0, 0.75, -6.1), Vector3(0, 0, -1))
+
+	var ups: Room = rooms["ups"]
+	prop(ups, Vector3(20.0, 1.9, -6.115), Vector3(0.9, 0.5, 0.012), yellow)
+	sign_text(ups, "DANGER 400 V\nNO NAKED FLAME", Vector3(20.0, 1.9, -6.125), south, 0.0016, ink)
+	_extinguisher(ups, Vector3(23.6, 0.75, -6.1), Vector3(0, 0, -1))
+	# hazard tape on the floor in front of the breaker panel
+	for i in 8:
+		prop(ups, Vector3(25.2, 0.004, -9.84 + i * 0.24), Vector3(0.1, 0.006, 0.12), yellow if i % 2 == 0 else dark)
+
+	var dock: Room = rooms["dock"]
+	prop(dock, Vector3(-8.885, 2.1, -8.0), Vector3(0.012, 0.36, 0.9), yellow)
+	sign_text(dock, "STACK 2 HIGH\nSIGN FOR IT", Vector3(-8.875, 2.1, -8.0), east, 0.0016, ink)
+	_extinguisher(dock, Vector3(-7.6, 0.75, -6.1), Vector3(0, 0, -1))
+	# a pallet truck left where it was last used
+	var truck := mat(Color(0.6, 0.42, 0.04), 0.5, 0.2)
+	for e: float in [-1.0, 1.0]:
+		prop(dock, Vector3(-4.3 + e * 0.2, 0.09, -10.2), Vector3(0.16, 0.05, 1.15), truck)
+	prop(dock, Vector3(-4.3, 0.2, -9.55), Vector3(0.56, 0.3, 0.2), truck)
+	prop(dock, Vector3(-4.3, 0.75, -9.42), Vector3(0.04, 0.9, 0.04), dark).rotation.x = 0.35
+	prop(dock, Vector3(-4.3, 1.17, -9.27), Vector3(0.34, 0.04, 0.04), dark)
+
+	var trap: Room = rooms["mantrap"]
+	cyl(trap, Vector3(-0.5, CEIL_Y - 0.08, -9.0), 0.11, 0.1, dark, 0.14)
+	prop(trap, Vector3(-0.5, CEIL_Y - 0.14, -8.93), Vector3(0.012, 0.012, 0.012), glow_mat(Color(1.0, 0.1, 0.05), 3.0))
 
 
 func _build_corridor() -> void:
@@ -1309,6 +1428,15 @@ func open_hatch(id: String, open := true) -> void:
 	else:
 		tile.position = p["home"]
 		tile.rotation = Vector3.ZERO
+
+
+## Swivel the chair at the security desk, and the one in the floor with it.
+func turn_desk_chair(yaw: float) -> void:
+	var c: Node3D = props["desk_chair"]
+	c.rotation.y = yaw
+	var twin := _twin(rooms["security"], c)
+	if twin:
+		twin.rotation.y = yaw
 
 
 func open_cage_gate() -> void:

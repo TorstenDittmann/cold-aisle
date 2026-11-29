@@ -43,6 +43,7 @@ Everything after `--` goes to the game:
     godot --path . -- --walktest                    # walks through every door and the crawl space with real collision
     godot --path . -- --act=4 --at=18.4,0.02,3,3.14 --torch --out=still.png
     godot --path . -- --act=2 --at=0,0.02,30,0 --dread=0.5 --calm --watcher=0,12 --out=still.png   # hold the night at one point, no chance events
+    godot --path . -- --act=2 --at=0,0,6,3.14 --dread=0.3 --uncanny=chair --wait=3.5 --out=still.png   # start one of the moments in scripts/uncanny.gd: chair, below, corridor, prints
     godot --path . -- --act=1 --at=0,0.02,3,3.14 --frames=10 --out=walk.png                         # a run of frames while walking, to look for shimmer
 
 The endings are `comply`, `defy` and `stay`. The same switches work in the web build as the page address, as in `index.html?playtest=defy&speed=3`; the result is printed to the console and left in `window.coldAisleTest`.

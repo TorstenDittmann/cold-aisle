@@ -22,7 +22,10 @@ var touch_move := Vector2.ZERO  # the on-screen stick
 var touch_jog := false
 var touch_crouch := false
 var auto_dir := Vector3.ZERO  # tests only: walk this way as if a key were held
-var walk_to := Vector3.INF    # the hands ask for this: step to here, then stand still
+var walk_to := Vector3.INF
+var _breath := 0.0
+var _roll := 0.0
+var _fov0 := 66.0    # the hands ask for this: step to here, then stand still
 
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
@@ -183,10 +186,17 @@ func _physics_process(delta: float) -> void:
 	var bob_amt := clampf(ground_speed / JOG_SPEED, 0.0, 1.0) * 0.022
 	_wake = maxf(0.0, _wake - delta / 4.5)
 	var down := smoothstep(0.0, 1.0, clampf(_wake * 1.4, 0.0, 1.0))
-	camera.position.y = lerpf(_eye + sin(_bob * 2.0) * bob_amt, 0.24, down)
+	# standing still you still breathe; turning into a sidestep the head tips a little; and
+	# a jog opens the view up
+	_breath += delta * (1.5 + 1.2 * clampf(ground_speed / JOG_SPEED, 0.0, 1.0))
+	var breath := sin(_breath) * 0.0035
+	var side_speed := velocity.dot(global_transform.basis.x)
+	_roll = lerpf(_roll, -side_speed / JOG_SPEED * 0.022, 1.0 - exp(-7.0 * delta))
+	camera.fov = lerpf(camera.fov, _fov0 + (5.0 if jogging and ground_speed > 2.4 else 0.0), 1.0 - exp(-4.0 * delta))
+	camera.position.y = lerpf(_eye + sin(_bob * 2.0) * bob_amt + breath, 0.24, down)
 	camera.position.x = cos(_bob) * bob_amt * 0.6
 	camera.position.z = -_lean
-	camera.rotation = Vector3(_pitch + down * 0.5, down * 0.35, down * 1.25)
+	camera.rotation = Vector3(_pitch + breath * 0.6 + down * 0.5, down * 0.35, _roll + down * 1.25)
 	_stride += delta * ground_speed
 	if _stride > (0.62 if crouching else 0.78):
 		_stride = 0.0

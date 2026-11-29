@@ -68,6 +68,7 @@ var _buzz: AudioStreamPlayer3D
 var _hiss: AudioStreamPlayer3D
 var _relay_t := 9.0
 
+var uncanny: Node3D       # the other things that should not be there: see uncanny.gd
 var _watcher: Node3D
 var _watch := 0             # 0 away, 1 standing there unseen, 2 seen
 var _watch_t := 70.0
@@ -131,6 +132,10 @@ func setup(g: Node) -> void:
 	_build_reds()
 	_build_sound()
 	_build_watcher()
+	uncanny = Node3D.new()
+	uncanny.set_script(load("res://scripts/uncanny.gd"))
+	add_child(uncanny)
+	uncanny.setup(self)
 
 
 # ---------------------------------------------------------------- every frame
@@ -182,6 +187,7 @@ func _process(delta: float) -> void:
 		_run_pacer(delta)
 		_run_watcher(delta)
 		_run_echo(delta)
+		uncanny.run(delta)
 	for c: Dictionary in _cables:
 		if c["amp"] > 0.0121:
 			c["amp"] = lerpf(c["amp"], 0.012, 1.0 - exp(-0.35 * delta))
