@@ -61,6 +61,13 @@ are fan recordings slowed to a stop, `beep` and `deny` are slowed to a lower pit
 Four sounds are meant to be electronic and are synthesised by `tools/gen_audio.py`: the
 handheld's `tone` and `chime`, and the two pieces of score, `swell` and `chord`.
 
+## Models
+
+The props in `models/` (extinguishers, the desk chair, the pallet truck, pumps, crates, carts,
+lockers, the vending machine and the rest) were generated for this game with
+[Meshy](https://www.meshy.ai) from the prompts in `tools/models.txt`, then reduced for the web
+build. How they were made is in `tools/build_models.md`.
+
 ## Font
 
 IBM Plex Mono, © IBM Corp., SIL Open Font License 1.1.

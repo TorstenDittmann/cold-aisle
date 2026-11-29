@@ -256,6 +256,94 @@ func prop(r: Room, pos: Vector3, size: Vector3, m: Material, layers := -1) -> Me
 	return box_in(_into_e if _into_e else r.extra, pos, size, m, r.layers if layers < 0 else layers)
 
 
+## Made models (see models/ and CREDITS.md). Each is one mesh with one painted texture. They
+## are stood on the floor at `pos`, scaled so they are as tall as they are in life.
+const MODEL_H := {
+	"extinguisher": 0.56, "gas_cylinder": 1.7, "hose_reel": 0.66, "office_chair": 1.02, "pallet_truck": 1.2,
+	"pump": 0.56, "pressure_tank": 1.75, "flight_case": 0.6, "crash_cart": 1.3, "cardboard_boxes": 0.85,
+	"step_ladder": 1.65, "traffic_cone": 0.5, "wet_floor_sign": 0.62, "tote": 0.34, "pallet_boxes": 1.25,
+	"cable_drum": 0.95, "vending_machine": 1.9, "water_cooler": 1.3, "lockers": 1.9, "mop_bucket": 1.3,
+	"stacked_chairs": 0.82, "platform_trolley": 0.95, "wheelie_bin": 1.0, "wooden_crate": 1.0, "toolbox": 0.3, "hi_vis_jacket": 1.1, "fire_panel": 0.6, "epo_button": 0.32,
+}
+## Models that light themselves a little: a machine with a lit front.
+const MODEL_GLOW := {"vending_machine": 0.55, "fire_panel": 0.4, "epo_button": 0.4}
+## Which way a model faces as made, so that `yaw` 0 always means "front towards +z".
+const MODEL_TURN := {"office_chair": -PI * 0.5, "wooden_crate": PI, "wheelie_bin": PI}
+## Models that came out thinner than the thing is: stretched along their own axes.
+const MODEL_STRETCH := {"lockers": Vector3(1, 1, 4)}
+var _models := {}
+
+
+func _model(id: String) -> Dictionary:
+	if _models.has(id):
+		return _models[id]
+	if id.begins_with("sign_"):
+		# a printed sign: a flat plate with its picture on it
+		var plate := QuadMesh.new()
+		plate.size = Vector2(0.26, 0.26)
+		var pm := StandardMaterial3D.new()
+		pm.albedo_texture = load("res://models/%s.png" % id)
+		pm.roughness = 0.6
+		plate.material = pm
+		_models[id] = {"mesh": plate, "base": Transform3D(Basis(), Vector3(0, 0.13, 0)), "size": Vector3(0.26, 0.26, 0.0)}
+		return _models[id]
+	var scene: PackedScene = load("res://models/%s.glb" % id)
+	var root: Node3D = scene.instantiate()
+	var mi: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
+	var xf := Transform3D()
+	var n: Node3D = mi
+	while n != null:
+		xf = n.transform * xf
+		n = n.get_parent() as Node3D
+	xf = Transform3D(Basis(Vector3.UP, float(MODEL_TURN.get(id, 0.0))).scaled(MODEL_STRETCH.get(id, Vector3.ONE)), Vector3.ZERO) * xf
+	var bounds: AABB = xf * mi.mesh.get_aabb()
+	var k: float = float(MODEL_H[id]) / bounds.size.y
+	var c := bounds.get_center()
+	var base := Transform3D(Basis.from_scale(Vector3.ONE * k), -Vector3(c.x, bounds.position.y, c.z) * k) * xf
+	var m := (mi.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.metallic = 0.0
+	m.roughness = 0.72
+	m.albedo_color = Color(0.82, 0.82, 0.84)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if MODEL_GLOW.has(id):
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission = Color.BLACK
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+		m.emission_energy_multiplier = float(MODEL_GLOW[id])
+	var mesh: Mesh = mi.mesh.duplicate()
+	mesh.surface_set_material(0, m)
+	root.free()
+	_models[id] = {"mesh": mesh, "base": base, "size": bounds.size * k}
+	return _models[id]
+
+
+## One model standing at `pos`, turned by `yaw`. Reflected in the floor unless `small`.
+func model(r: Room, id: String, pos: Vector3, yaw := 0.0, layers := -1, small := false, k := 1.0) -> MeshInstance3D:
+	var into: Node3D = (_into_e if _into_e else r.extra) if small else (_into_v if _into_v else r.visual)
+	return model_in(into, id, pos, yaw, r.layers if layers < 0 else layers, k)
+
+
+func model_in(parent: Node3D, id: String, pos: Vector3, yaw: float, layers: int, k := 1.0) -> MeshInstance3D:
+	var d := _model(id)
+	var mi := MeshInstance3D.new()
+	mi.mesh = d["mesh"]
+	mi.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), pos) * (d["base"] as Transform3D)
+	mi.layers = layers
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## The same, drawn with every other copy in its batch (see _q and _flush).
+func _qm(batch: Dictionary, id: String, pos: Vector3, yaw := 0.0, k := 1.0) -> void:
+	var d := _model(id)
+	var mesh: Mesh = d["mesh"]
+	if not batch.has(mesh):
+		batch[mesh] = []
+	(batch[mesh] as Array).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), pos) * (d["base"] as Transform3D))
+
+
 func solid(pos: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -569,9 +657,11 @@ func _build_small_rooms() -> void:
 	props["dawn_light"] = omni(dock, Vector3(-5.6, 1.2, -10.9), Color(0.6, 0.72, 0.95), 0.0, 9.0, dock.layers)
 	solid(Vector3(-5.6, 1.4, -11.95), Vector3(3.6, 2.8, 0.1))
 	usable("dock_shutter", Vector3(-5.6, 1.3, -11.8), Vector3(3.6, 2.4, 0.3))
-	block(dock, Vector3(-8.2, 0.5, -10.9), Vector3(1.2, 1.0, 1.2), crate_mat(Vector3(1.2, 1.0, 1.2)))
-	block(dock, Vector3(-8.3, 0.4, -9.4), Vector3(1.0, 0.8, 1.0), crate_mat(Vector3(1.0, 0.8, 1.0)))
-	block(dock, Vector3(-8.2, 1.3, -10.9), Vector3(0.8, 0.6, 0.8), crate_mat(Vector3(0.8, 0.6, 0.8)))
+	model(dock, "wooden_crate", Vector3(-8.2, 0, -10.9), 1.66, -1, false, 1.0)
+	solid(Vector3(-8.2, 0.5, -10.9), Vector3(1.2, 1.0, 1.2))
+	model(dock, "wooden_crate", Vector3(-8.3, 0, -9.4), 1.45, -1, false, 0.8)
+	solid(Vector3(-8.3, 0.4, -9.4), Vector3(1.0, 0.8, 1.0))
+	model(dock, "wooden_crate", Vector3(-8.25, 1.0, -10.9), 1.3, -1, false, 0.6)
 	block(dock, Vector3(-3.3, 0.08, -7.2), Vector3(1.2, 0.16, 1.0), crate_mat(Vector3(1.2, 0.16, 1.0)))
 	sign_text(dock, "HALDEN DC-3\nGOODS IN", Vector3(-5.6, 3.0, -11.88), Basis(), 0.002)
 	spots["dock"] = [Vector3(-6.2, 0.02, -9.0), -PI * 0.5]
@@ -595,14 +685,7 @@ func _build_small_rooms() -> void:
 	seat_top.rotation.y = 0.25
 	sec.visual.add_child(seat_top)
 	props["desk_chair"] = seat_top
-	box_in(seat_top, Vector3(0, 0.47, 0), Vector3(0.48, 0.08, 0.46), seat, sec.layers)
-	box_in(seat_top, Vector3(0, 0.82, 0.24), Vector3(0.44, 0.52, 0.06), seat, sec.layers).rotation.x = 0.12
-	for e: float in [-1.0, 1.0]:
-		box_in(seat_top, Vector3(e * 0.27, 0.66, -0.02), Vector3(0.05, 0.03, 0.3), seat, sec.layers)
-		box_in(seat_top, Vector3(e * 0.27, 0.57, 0.08), Vector3(0.03, 0.18, 0.03), steel, sec.layers)
-	box(sec, chair + Vector3(0, 0.24, 0), Vector3(0.06, 0.42, 0.06), steel)
-	for turn: float in [0.0, 1.05, 2.1]:
-		box(sec, chair + Vector3(0, 0.04, 0), Vector3(0.62, 0.04, 0.06), steel).rotation.y = turn + 0.3
+	model_in(seat_top, "office_chair", Vector3.ZERO, PI, sec.layers)
 	solid(chair + Vector3(0, 0.45, 0), Vector3(0.5, 0.9, 0.5))
 	# the camera wall: six monitors on a frame, each showing a feed, and the desk that runs them
 	var bezel := mat(Color(0.03, 0.03, 0.035), 0.4, 0.3)
@@ -703,19 +786,10 @@ func cyl(r: Room, pos: Vector3, radius: float, height: float, m: Material, top :
 
 ## A fire extinguisher on its bracket. `out` points away from the wall it hangs on.
 func _extinguisher(r: Room, at: Vector3, out: Vector3) -> void:
-	var red := mat(Color(0.5, 0.05, 0.035), 0.35, 0.2)
-	var black := mat(Color(0.03, 0.03, 0.035), 0.6)
-	var p := at + out * 0.1
-	cyl(r, p + Vector3(0, 0.27, 0), 0.075, 0.5, red)
-	cyl(r, p + Vector3(0, 0.55, 0), 0.075, 0.07, red, 0.03)
-	cyl(r, p + Vector3(0, 0.62, 0), 0.025, 0.08, black)
-	prop(r, p + Vector3(0, 0.67, 0) + out * 0.03, Vector3(0.04, 0.025, 0.04) + out.abs() * 0.08, black)
-	prop(r, p + Vector3(0, 0.3, 0) + out * 0.077, Vector3(0.09, 0.14, 0.09) - out.abs() * 0.085, mat(Color(0.75, 0.74, 0.7), 0.7))
+	model(r, "extinguisher", at + Vector3(0, 0.04, 0) + out * 0.12, atan2(out.x, out.z), -1, true)
 	prop(r, at + Vector3(0, 0.3, 0) + out * 0.012, Vector3(0.16, 0.5, 0.16) - out.abs() * 0.14, mat(Color(0.2, 0.2, 0.21), 0.5, 0.5))
 	# and the sign over it
-	var cross := Vector3(out.z, 0, -out.x).abs()
-	prop(r, at + Vector3(0, 1.15, 0) + out * 0.008, cross * 0.22 + Vector3(0, 0.22, 0) + out.abs() * 0.012, mat(Color(0.55, 0.06, 0.04), 0.6))
-	prop(r, at + Vector3(0, 1.15, 0) + out * 0.016, cross * 0.06 + Vector3(0, 0.12, 0) + out.abs() * 0.004, mat(Color(0.8, 0.8, 0.78), 0.6))
+	model(r, "sign_fire", at + Vector3(0, 1.0, 0) + out * 0.012, atan2(out.x, out.z), -1, true)
 
 
 ## The things on the walls that say people work here: boards, signs, a coat, a clock.
@@ -753,11 +827,7 @@ func _dress_rooms() -> void:
 	prop(sec, Vector3(8.875, 1.55, -9.8), Vector3(0.006, 0.16, 0.05), white)
 	prop(sec, Vector3(8.875, 1.55, -9.8), Vector3(0.006, 0.05, 0.16), white)
 	prop(sec, Vector3(8.94, 1.82, -7.3), Vector3(0.05, 0.03, 0.5), alu)
-	var hi := mat(Color(0.75, 0.3, 0.03), 0.8)
-	prop(sec, Vector3(8.87, 1.42, -7.3), Vector3(0.1, 0.78, 0.46), hi)
-	for sy: float in [1.2, 1.32]:
-		prop(sec, Vector3(8.815, sy, -7.3), Vector3(0.006, 0.05, 0.465), mat(Color(0.7, 0.72, 0.72), 0.25, 0.6))
-	prop(sec, Vector3(8.83, 1.84, -7.3), Vector3(0.14, 0.05, 0.3), hi)
+	model(sec, "hi_vis_jacket", Vector3(8.84, 0.85, -7.3), -PI * 0.5, -1, true)
 	cyl(sec, Vector3(2.75, 0.19, -11.4), 0.15, 0.38, dark, 0.18)
 	_extinguisher(sec, Vector3(6.6, 0.75, -6.1), Vector3(0, 0, -1))
 
@@ -783,12 +853,8 @@ func _dress_rooms() -> void:
 	sign_text(dock, "STACK 2 HIGH\nSIGN FOR IT", Vector3(-8.875, 2.1, -8.0), east, 0.0016, ink)
 	_extinguisher(dock, Vector3(-7.6, 0.75, -6.1), Vector3(0, 0, -1))
 	# a pallet truck left where it was last used
-	var truck := mat(Color(0.6, 0.42, 0.04), 0.5, 0.2)
-	for e: float in [-1.0, 1.0]:
-		prop(dock, Vector3(-4.3 + e * 0.2, 0.09, -10.2), Vector3(0.16, 0.05, 1.15), truck)
-	prop(dock, Vector3(-4.3, 0.2, -9.55), Vector3(0.56, 0.3, 0.2), truck)
-	prop(dock, Vector3(-4.3, 0.75, -9.42), Vector3(0.04, 0.9, 0.04), dark).rotation.x = 0.35
-	prop(dock, Vector3(-4.3, 1.17, -9.27), Vector3(0.34, 0.04, 0.04), dark)
+	model(dock, "pallet_truck", Vector3(-4.3, 0, -9.9), 0.2)
+	solid(Vector3(-4.3, 0.3, -9.9), Vector3(0.6, 0.6, 1.5))
 
 	var trap: Room = rooms["mantrap"]
 	cyl(trap, Vector3(-0.5, CEIL_Y - 0.08, -9.0), 0.11, 0.1, dark, 0.14)
@@ -903,7 +969,7 @@ func _build_hall(id: String, ox: float, bit0: int, is_b: bool) -> void:
 		_build_aisle(r, h, a)
 	if is_b:
 		_build_cage(r, h)
-		prop(r, Vector3(ox, 1.3, -END_PAD + 0.06), Vector3(0.22, 0.3, 0.08), glow_mat(Color(0.9, 0.08, 0.05), 1.6), all)
+		model(r, "epo_button", Vector3(ox, 1.14, -END_PAD + 0.07), 0.0, all, true)
 		sign_text(r, "EPO · ZONE B", Vector3(ox, 1.62, -END_PAD + 0.07), Basis(), 0.0011)
 		usable("epo_b", Vector3(ox, 1.3, -END_PAD + 0.15), Vector3(0.5, 0.6, 0.3))
 		var hx := ox - AISLE_PITCH
@@ -915,11 +981,11 @@ func _build_hall(id: String, ox: float, bit0: int, is_b: bool) -> void:
 		props["b07_led"] = prop(r, Vector3(ox - FRONT_X + 0.02, 1.25, 6.5 * RACK_W), Vector3(0.02, 0.05, 0.05), glow_mat(AMBER, 5.0), all)
 		props["b07_light"] = omni(r, Vector3(ox - FRONT_X + 0.3, 1.25, 6.5 * RACK_W), AMBER, 0.6, 2.4, all)
 	else:
-		prop(r, Vector3(2.0, 1.4, HALL_Z1 - 0.06), Vector3(0.5, 0.6, 0.08), glow_mat(Color(0.8, 0.1, 0.06), 1.0), all)
+		model(r, "fire_panel", Vector3(2.0, 1.1, HALL_Z1 - 0.07), PI, all, true)
 		sign_text(r, "FP-A", Vector3(2.0, 1.85, HALL_Z1 - 0.07), Basis(Vector3.UP, PI), 0.0013)
 		usable("fire_panel_a", Vector3(2.0, 1.4, HALL_Z1 - 0.2), Vector3(0.7, 0.8, 0.3))
 		props["fp_light"] = omni(r, Vector3(2.0, 1.5, HALL_Z1 - 0.5), Color(1.0, 0.15, 0.08), 0.7, 4.5, all | shell)
-		prop(r, Vector3(0.0, 1.3, -END_PAD + 0.06), Vector3(0.24, 0.3, 0.08), glow_mat(Color(0.9, 0.7, 0.05), 1.4), all)
+		model(r, "epo_button", Vector3(0.0, 1.14, -END_PAD + 0.07), 0.0, all, true)
 		sign_text(r, "GAS ABORT", Vector3(0.0, 1.62, -END_PAD + 0.07), Basis(), 0.0011)
 		usable("abort_a", Vector3(0.0, 1.3, -END_PAD + 0.15), Vector3(0.5, 0.6, 0.3))
 		_rack_usable("rack_a147", 0.0, -1.0, 7)
@@ -1350,20 +1416,15 @@ func _build_cage(r: Room, h: Dictionary) -> void:
 	var cz := CONSOLE_Z
 	block(r, Vector3(x0 + 1.9, 0.45, cz), Vector3(0.7, 0.9, 1.3), mat(Color(0.1, 0.105, 0.115), 0.5, 0.5), layers)
 	props["console_screen"] = prop(r, Vector3(x0 + 2.1, 1.2, cz), Vector3(0.05, 0.42, 0.62), glow_mat(TEAL * 0.5, 1.6), layers)
-	box(r, Vector3(x0 + 2.9, 0.25, cz), Vector3(0.45, 0.5, 0.45), mat(Color(0.05, 0.05, 0.055), 0.8), layers)
-	box(r, Vector3(x0 + 3.14, 0.75, cz), Vector3(0.06, 0.6, 0.42), mat(Color(0.05, 0.05, 0.055), 0.8), layers)
+	model(r, "office_chair", Vector3(x0 + 2.9, 0, cz), -PI * 0.5 + 0.3, layers)
 	usable("console7", Vector3(x0 + 2.2, 1.0, cz), Vector3(0.6, 1.2, 1.3))
 	# what the tenant left: a keyboard and a cold mug, a jacket on the chair, cases never unpacked
-	var case_m := mat(Color(0.07, 0.075, 0.08), 0.5, 0.3)
 	var edge := mat(Color(0.34, 0.35, 0.37), 0.4, 0.7)
 	box(r, Vector3(x0 + 2.12, 0.915, cz), Vector3(0.16, 0.025, 0.44), mat(Color(0.04, 0.04, 0.045), 0.7), layers)
 	cyl(r, Vector3(x0 + 1.85, 0.945, cz + 0.47), 0.042, 0.09, mat(Color(0.6, 0.6, 0.57), 0.4)).layers = layers
-	box(r, Vector3(x0 + 3.2, 0.8, cz), Vector3(0.08, 0.52, 0.5), mat(Color(0.05, 0.06, 0.05), 0.95), layers)
-	for c: Array in [[Vector3(x1 - 2.0, 0.3, z1 - 0.55), Vector3(1.1, 0.6, 0.7), 0.0], [Vector3(x1 - 2.05, 0.82, z1 - 0.58), Vector3(0.9, 0.44, 0.6), 0.12], [Vector3(x1 - 3.3, 0.24, z1 - 0.5), Vector3(0.8, 0.48, 0.55), -0.2]]:
-		var cm := box(r, c[0], c[1], case_m, layers)
-		cm.rotation.y = c[2]
-		var lid := box(r, c[0] + Vector3(0, c[1].y * 0.18, 0), c[1] * Vector3(1.02, 0.07, 1.03), edge, layers)
-		lid.rotation.y = c[2]
+	model(r, "flight_case", Vector3(x1 - 2.0, 0, z1 - 0.55), 0.0, layers)
+	model(r, "flight_case", Vector3(x1 - 2.05, 0.6, z1 - 0.58), 0.12, layers, false, 0.8)
+	model(r, "flight_case", Vector3(x1 - 3.3, 0, z1 - 0.5), -0.2, layers, false, 0.85)
 	solid(Vector3(x1 - 2.4, 0.5, z1 - 0.55), Vector3(2.6, 1.0, 0.8))
 	# a tray over the racks, and the trunks that drop into them
 	box(r, Vector3(x1 - RACK_D * 0.5, 2.82, z0 + 1.8 + 3.5 * RACK_W), Vector3(0.5, 0.05, 8 * RACK_W + 0.6), edge, layers)
@@ -1507,23 +1568,16 @@ func _build_chillers() -> void:
 	for i in 2:
 		var pz := 1.2 + i * 3.4
 		var px := 28.75 + dx
-		box(r, Vector3(px, 0.07, pz), Vector3(0.62, 0.14, 1.3), iron)
-		cyl(r, Vector3(px, 0.42, pz + 0.3), 0.2, 0.6, motor).rotation.x = PI * 0.5
-		cyl(r, Vector3(px, 0.42, pz + 0.63), 0.215, 0.04, iron).rotation.x = PI * 0.5
-		cyl(r, Vector3(px, 0.42, pz - 0.28), 0.26, 0.24, iron).rotation.x = PI * 0.5
-		cyl(r, Vector3(px, 0.42, pz - 0.05), 0.07, 0.3, steel).rotation.x = PI * 0.5
+		model(r, "pump", Vector3(px, 0, pz + 0.1), PI * 0.5)
 		box(r, Vector3(px, 1.72, pz - 0.28), Vector3(0.16, 2.2, 0.16), pipe)
-		box(r, Vector3(px, 0.78, pz - 0.28), Vector3(0.26, 0.05, 0.26), steel)
 		box(r, Vector3(px, 1.5, pz - 0.28), Vector3(0.24, 0.2, 0.24), iron)
 		cyl(r, Vector3(px + 0.2, 1.5, pz - 0.28), 0.13, 0.03, wheel).rotation.z = PI * 0.5
 		cyl(r, Vector3(px + 0.1, 2.0, pz - 0.28), 0.085, 0.05, iron).rotation.z = PI * 0.5
 		cyl(r, Vector3(px + 0.13, 2.0, pz - 0.28), 0.07, 0.01, dial).rotation.z = PI * 0.5
 		solid(Vector3(px, 0.6, pz), Vector3(0.62, 1.2, 1.3))
 		sign_text(r, "P-%d" % (i + 1), Vector3(px + 0.33, 0.42, pz + 0.3), Basis(Vector3.UP, PI * 0.5), 0.0018)
-	cyl(r, Vector3(28.75 + dx, 0.85, 8.0), 0.36, 1.5, mat(Color(0.34, 0.1, 0.07), 0.55, 0.2))
-	cyl(r, Vector3(28.75 + dx, 1.68, 8.0), 0.36, 0.16, mat(Color(0.34, 0.1, 0.07), 0.55, 0.2), 0.18)
-	cyl(r, Vector3(28.75 + dx, 0.05, 8.0), 0.3, 0.1, iron)
-	box(r, Vector3(28.75 + dx, 2.25, 8.0), Vector3(0.1, 1.0, 0.1), pipe)
+	model(r, "pressure_tank", Vector3(28.75 + dx, 0, 8.0), 0.0)
+	box(r, Vector3(28.75 + dx, 2.3, 8.0), Vector3(0.1, 1.1, 0.1), pipe)
 	solid(Vector3(28.75 + dx, 0.9, 8.0), Vector3(0.72, 1.8, 0.72))
 	# flow bands on the headers, a floor gully, and the walkway painted on the floor
 	for bz: float in [-1.4, 2.6, 6.2]:
@@ -1980,20 +2034,22 @@ func _q(batch: Dictionary, id: String, pos: Vector3, size: Vector3, turn := Basi
 
 
 func _flush(batch: Dictionary, parent: Node3D, layers: int, round := false) -> void:
-	for m: Material in batch:
+	for m: Variant in batch:
 		var mesh: Mesh
-		if round:
+		if m is Mesh:
+			mesh = m
+		elif round:
 			var c := CylinderMesh.new()
 			c.top_radius = 0.5
 			c.bottom_radius = 0.5
 			c.height = 1.0
 			c.radial_segments = 10
 			c.rings = 1
-			c.material = m
+			c.material = m as Material
 			mesh = c
 		else:
 			var bx := BoxMesh.new()
-			bx.material = m
+			bx.material = m as Material
 			mesh = bx
 		var ts: Array = batch[m]
 		var mm := MultiMesh.new()
@@ -2056,7 +2112,7 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 			_q(e, "panel", Vector3(rx, RACK_H * 0.5, ez), Vector3(RACK_D - 0.03, RACK_H - 0.02, 0.04))
 			_q(e, "steel", Vector3(rx - 0.18, 1.3, ez + out * 0.05), Vector3(0.42, 0.62, 0.07))
 			_q(e, "led_g" if rng.randf() < 0.85 else "led_a", Vector3(rx - 0.18, 1.52, ez + out * 0.09), Vector3(0.03, 0.03, 0.01))
-			_q(e, "red", Vector3(rx + 0.3, 0.42, ez + out * 0.1), Vector3(0.12, 0.42, 0.12))
+			_qm(e, "extinguisher", Vector3(rx + 0.3, 0.2, ez + out * 0.13), 0.0 if out > 0.0 else PI)
 		if hot_door:
 			var hx := cx + AISLE_PITCH * 0.5
 			_q(e, "steel", Vector3(hx, 1.2, ez - out * 0.2), Vector3(1.0, 2.4, 0.05))
@@ -2088,7 +2144,7 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 		_q(col, "concrete", Vector3(x_e, HALL_CEIL * 0.5, bmid), Vector3(0.55, HALL_CEIL, 0.55))
 		_q(col, "yellow", Vector3(x_e, 0.5, bmid), Vector3(0.6, 1.0, 0.6))
 		_q(col, "dark", Vector3(x_e, 0.5, bmid), Vector3(0.61, 0.18, 0.61))
-		_q(col, "red", Vector3(x_e - 0.34, 1.35, bmid), Vector3(0.12, 0.42, 0.12))
+		_qm(col, "extinguisher", Vector3(x_e - 0.4, 1.1, bmid), -PI * 0.5)
 		solid(Vector3(x_e, 1.5, bmid), Vector3(0.6, 3.0, 0.6))
 		_flush(col, bay["e"], layers | (1 << 4) | shell)
 		h["cross"].append(omni(r, Vector3(x_e, 2.7, bmid + 1.2), COOL, 1.3, 6.5, layers | (1 << 4) | shell))
@@ -2103,8 +2159,8 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 		var ix := cx + AISLE_PITCH * 0.5 - 0.75
 		match a % 4:
 			0:
-				_q(e, "red", Vector3(ix, 0.95, wz + 0.1), Vector3(0.15, 0.5, 0.15))
-				_q(e, "red", Vector3(ix, 1.6, wz + 0.02), Vector3(0.22, 0.22, 0.02))
+				_qm(e, "extinguisher", Vector3(ix, 0.7, wz + 0.13))
+				_qm(e, "sign_fire", Vector3(ix, 1.5, wz + 0.012))
 			1:
 				_q(e, "green", Vector3(ix, 1.45, wz + 0.06), Vector3(0.34, 0.34, 0.12))
 				_q(e, "white", Vector3(ix, 1.45, wz + 0.125), Vector3(0.2, 0.06, 0.01))
@@ -2131,9 +2187,8 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 			# a bay marked out on the floor
 			match kind:
 				0:
-					for k in 7:
-						_q(round, "red", Vector3(cx + (k - 3.0) * 0.32, 0.8, sz - 0.3), Vector3(0.25, 1.6, 0.25))
-						_q(round, "steel", Vector3(cx + (k - 3.0) * 0.32, 1.66, sz - 0.3), Vector3(0.07, 0.14, 0.07))
+					for k in 5:
+						_qm(e, "gas_cylinder", Vector3(cx + (k - 2.0) * 0.5, 0, sz - 0.32), k * 1.7)
 					_q(e, "steel", Vector3(cx, 1.78, sz - 0.3), Vector3(2.3, 0.06, 0.06))
 					_q(e, "steel", Vector3(cx, 1.1, sz - 0.46), Vector3(2.4, 0.05, 0.04))
 					_q(e, "steel", Vector3(cx + 1.15, 2.6, sz - 0.3), Vector3(0.06, 1.7, 0.06))
@@ -2142,17 +2197,12 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 				1:
 					for k in 2:
 						var px2 := cx - 0.75 + k * 1.5
-						_q(e, "wood", Vector3(px2, 0.07, fz), Vector3(1.2, 0.14, 1.0))
-						for j in 4:
-							_q(e, "card", Vector3(px2 - 0.29 + (j % 2) * 0.58, 0.4 + (j / 2) * 0.5, fz), Vector3(0.55, 0.48, 0.8))
-						if k == 0:
-							_q(e, "wrap", Vector3(px2, 0.66, fz), Vector3(1.18, 1.02, 0.84))
+						_qm(e, "pallet_boxes", Vector3(px2, 0, fz), k * 1.5708, 1.0 - k * 0.12)
 					solid(Vector3(cx, 0.6, fz), Vector3(2.7, 1.2, 1.0))
 				2:
 					for k in 3:
 						_q(e, "wrap", Vector3(cx - 0.9 + k * 0.66, RACK_H * 0.5, sz - 0.6), Vector3(0.62, RACK_H, 1.0))
-					_q(round, "wood", Vector3(cx + 1.15, 0.45, sz - 0.5), Vector3(0.9, 0.5, 0.9), Basis(Vector3.RIGHT, PI * 0.5))
-					_q(round, "cable", Vector3(cx + 1.15, 0.45, sz - 0.5), Vector3(0.6, 0.42, 0.6), Basis(Vector3.RIGHT, PI * 0.5))
+					_qm(e, "cable_drum", Vector3(cx + 1.15, 0, sz - 0.5), 0.0)
 					solid(Vector3(cx, 1.0, sz - 0.6), Vector3(2.9, 2.0, 1.0))
 				3:
 					_q(e, "wood", Vector3(cx, 0.9, sz - 0.42), Vector3(2.0, 0.05, 0.75))
@@ -2160,15 +2210,15 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 						_q(e, "steel", Vector3(cx + sx * 0.92, 0.44, sz - 0.42), Vector3(0.05, 0.88, 0.7))
 					_q(e, "dark", Vector3(cx - 0.4, 1.2, sz - 0.2), Vector3(0.55, 0.36, 0.05))
 					_q(e, "screen", Vector3(cx - 0.4, 1.2, sz - 0.23), Vector3(0.5, 0.31, 0.01))
-					_q(e, "red", Vector3(cx + 0.55, 1.03, sz - 0.4), Vector3(0.5, 0.22, 0.26))
+					_qm(e, "toolbox", Vector3(cx + 0.55, 0.925, sz - 0.4), PI + 0.2)
 					_q(e, "dark", Vector3(cx + 0.1, 0.3, sz - 1.15), Vector3(0.36, 0.6, 0.36))
 					_q(e, "white", Vector3(cx + 0.2, 2.0, sz - 0.03), Vector3(1.5, 0.9, 0.02))
 					solid(Vector3(cx, 0.6, sz - 0.42), Vector3(2.0, 1.2, 0.75))
 				4:
 					for k in 6:
 						_q(e, "panel", Vector3(cx - 0.8, 0.02 + k * 0.045, fz), Vector3(0.6, 0.04, 0.6), Basis(Vector3.UP, (k % 3) * 0.05))
-					_q(e, "tote", Vector3(cx + 0.1, 0.2, fz), Vector3(0.45, 0.4, 0.65))
-					_q(e, "tote", Vector3(cx + 0.1, 0.61, fz), Vector3(0.45, 0.4, 0.65), Basis(Vector3.UP, 0.12))
+					_qm(e, "tote", Vector3(cx + 0.1, 0, fz), 0.0, 1.15)
+					_qm(e, "tote", Vector3(cx + 0.1, 0.39, fz), 0.12, 1.15)
 					_q(e, "alu", Vector3(cx + 1.0, 1.6, sz - 0.4), Vector3(0.45, 3.3, 0.05), Basis(Vector3.RIGHT, -0.2))
 					_q(e, "alu", Vector3(cx + 0.9, 1.3, sz - 0.5), Vector3(0.4, 2.7, 0.05), Basis(Vector3.RIGHT, -0.24))
 					solid(Vector3(cx + 0.1, 0.5, fz), Vector3(2.4, 1.0, 0.9))
@@ -2187,20 +2237,13 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 		var fx := cx + side * FRONT_X
 		match kind:
 			0:
-				_q(d, "steel", Vector3(fx - side * 0.3, 0.48, z), Vector3(0.5, 0.86, 0.7))
-				_q(d, "dark", Vector3(fx - side * 0.3, 0.93, z), Vector3(0.54, 0.04, 0.74))
-				_q(d, "dark", Vector3(fx - side * 0.16, 1.14, z), Vector3(0.05, 0.3, 0.42))
-				_q(d, "screen", Vector3(fx - side * 0.19, 1.14, z), Vector3(0.01, 0.25, 0.37))
+				_qm(d, "crash_cart", Vector3(fx - side * 0.33, 0, z), -side * PI * 0.5)
 				solid(Vector3(fx - side * 0.3, 0.6, z), Vector3(0.52, 1.2, 0.72))
 			1:
-				_q(d, "card", Vector3(fx - side * 0.27, 0.2, z), Vector3(0.46, 0.4, 0.52))
-				_q(d, "card", Vector3(fx - side * 0.25, 0.55, z + 0.03), Vector3(0.36, 0.3, 0.4), Basis(Vector3.UP, 0.35))
-				_q(d, "white", Vector3(fx - side * 0.25, 0.701, z + 0.03), Vector3(0.2, 0.004, 0.12), Basis(Vector3.UP, 0.35))
+				_qm(d, "cardboard_boxes", Vector3(fx - side * 0.3, 0, z), -side * PI * 0.5 + 0.2, 0.85)
 				solid(Vector3(fx - side * 0.27, 0.36, z), Vector3(0.48, 0.72, 0.54))
 			2:
-				for t: float in [-1.0, 1.0]:
-					_q(d, "alu", Vector3(fx - side * 0.3 + t * 0.16, 0.8, z), Vector3(0.05, 1.64, 0.44), Basis(Vector3.BACK, t * 0.19))
-				_q(d, "yellow", Vector3(fx - side * 0.3, 1.6, z), Vector3(0.2, 0.06, 0.46))
+				_qm(d, "step_ladder", Vector3(fx - side * 0.38, 0, z), 0.0)
 				solid(Vector3(fx - side * 0.3, 0.8, z), Vector3(0.5, 1.6, 0.46))
 			3:
 				var tx: float = (floor((cx + side * 0.6) / 0.6) + 0.5) * 0.6
@@ -2208,8 +2251,7 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 				_q(d, "void", Vector3(tx, 0.005, tz), Vector3(0.58, 0.01, 0.58))
 				_q(d, "panel", Vector3(fx - side * 0.1, 0.3, tz + 0.75), Vector3(0.04, 0.6, 0.6), Basis(Vector3.BACK, side * 0.2))
 				for c: Vector2 in [Vector2(-0.38, -0.38), Vector2(0.38, 0.38)]:
-					_q(d, "orange", Vector3(tx + c.x, 0.17, tz + c.y), Vector3(0.11, 0.34, 0.11))
-					_q(d, "white", Vector3(tx + c.x, 0.22, tz + c.y), Vector3(0.115, 0.06, 0.115))
+					_qm(d, "traffic_cone", Vector3(tx + c.x, 0, tz + c.y), c.x * 2.0)
 			4:
 				var sy := 0.5 + rng.randf() * 1.0
 				_q(d, "alu", Vector3(fx - side * 0.18, sy, z), Vector3(0.5, 0.085, 0.46))
@@ -2219,12 +2261,10 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 				_q(d, "cable", Vector3(fx - side * 0.05, 2.3, z), Vector3(0.06, 0.5, 0.06))
 				_q(d, "cable", Vector3(fx - side * 0.05, 1.86, z), Vector3(0.08, 0.4, 0.12))
 			6:
-				for t: float in [-1.0, 1.0]:
-					_q(d, "yellow", Vector3(cx + side * 0.62 + t * 0.075, 0.3, z), Vector3(0.02, 0.62, 0.3), Basis(Vector3.BACK, t * 0.24))
+				_qm(d, "wet_floor_sign", Vector3(cx + side * 0.62, 0, z), side * 0.3)
 			7:
-				_q(d, "tote", Vector3(fx - side * 0.24, 0.17, z), Vector3(0.42, 0.34, 0.62))
-				_q(d, "tote", Vector3(fx - side * 0.24, 0.52, z), Vector3(0.42, 0.34, 0.62), Basis(Vector3.UP, 0.1))
-				_q(d, "white", Vector3(fx - side * 0.24, 0.7, z), Vector3(0.3, 0.02, 0.4))
+				_qm(d, "tote", Vector3(fx - side * 0.27, 0, z), PI * 0.5)
+				_qm(d, "tote", Vector3(fx - side * 0.27, 0.34, z), PI * 0.5 + 0.1)
 				solid(Vector3(fx - side * 0.24, 0.36, z), Vector3(0.44, 0.72, 0.64))
 
 	# and the small mess: a door left open, a panel leaning, paper, a cup, an offcut of cable
@@ -2331,9 +2371,9 @@ func _dress_corridor() -> void:
 				continue
 			match it[1]:
 				"lockers":
-					for k in 8:
-						_q(e, "panel" if k % 3 else "steel", Vector3(x + k * 0.5, 0.95, zn + 0.27), Vector3(0.48, 1.9, 0.5))
-						_q(e, "dark", Vector3(x + k * 0.5 + 0.16, 1.1, zn + 0.525), Vector3(0.04, 0.1, 0.01))
+					var lw: float = (_model("lockers")["size"] as Vector3).x
+					for k in int(round(4.0 / lw)):
+						_qm(e, "lockers", Vector3(x - 0.25 + (k + 0.5) * lw, 0, zn + 0.27))
 					solid(Vector3(x + 1.75, 0.95, zn + 0.27), Vector3(4.0, 1.9, 0.5))
 				"bench":
 					_q(e, "wood", Vector3(x, 0.45, zn + 0.24), Vector3(1.7, 0.06, 0.42))
@@ -2342,14 +2382,11 @@ func _dress_corridor() -> void:
 					_q(e, "yellow", Vector3(x + 0.4, 0.57, zn + 0.24), Vector3(0.28, 0.17, 0.24))
 					solid(Vector3(x, 0.24, zn + 0.24), Vector3(1.7, 0.48, 0.42))
 				"vending":
-					_q(e, "dark", Vector3(x, 0.95, zn + 0.38), Vector3(0.95, 1.9, 0.75))
-					_q(e, "vend", Vector3(x - 0.12, 1.15, zn + 0.76), Vector3(0.62, 1.2, 0.01))
-					_q(e, "panel", Vector3(x + 0.33, 1.2, zn + 0.76), Vector3(0.2, 0.5, 0.012))
+					_qm(e, "vending_machine", Vector3(x, 0, zn + 0.42))
 					solid(Vector3(x, 0.95, zn + 0.38), Vector3(0.95, 1.9, 0.75))
 					omni(r, Vector3(x - 0.1, 1.2, zn + 1.2), Color(0.55, 0.78, 1.0), 0.9, 4.5, r.layers)
 				"water":
-					_q(e, "white", Vector3(x, 0.5, zn + 0.2), Vector3(0.34, 1.0, 0.36))
-					_q(round, "blue", Vector3(x, 1.2, zn + 0.2), Vector3(0.28, 0.4, 0.28))
+					_qm(e, "water_cooler", Vector3(x, 0, zn + 0.22))
 					solid(Vector3(x, 0.6, zn + 0.2), Vector3(0.34, 1.2, 0.36))
 				"board":
 					_q(e, "wood", Vector3(x, 1.5, zn + 0.02), Vector3(1.7, 1.0, 0.03))
@@ -2357,16 +2394,13 @@ func _dress_corridor() -> void:
 						_q(e, "white" if k != 2 else "yellow", Vector3(x - 0.62 + (k % 3) * 0.6, 1.72 - (k / 3) * 0.44, zn + 0.05), Vector3(0.22 + (k % 2) * 0.12, 0.3, 0.02), Basis(Vector3.BACK, (k - 2) * 0.03))
 					sign_text(r, "DAYS SINCE LAST INCIDENT   1123", Vector3(x, 2.12, zn + 0.02), Basis(), 0.0013)
 				"mop":
-					_q(e, "yellow", Vector3(x, 0.22, zn + 0.3), Vector3(0.4, 0.44, 0.55))
-					_q(e, "wood", Vector3(x + 0.05, 0.9, zn + 0.14), Vector3(0.03, 1.5, 0.03), Basis(Vector3.RIGHT, -0.12))
-					for t: float in [-1.0, 1.0]:
-						_q(e, "yellow", Vector3(x + 1.1 + t * 0.075, 0.3, zn + 0.5), Vector3(0.02, 0.62, 0.3), Basis(Vector3.BACK, t * 0.24))
+					_qm(e, "mop_bucket", Vector3(x, 0, zn + 0.35), 0.4)
+					_qm(e, "wet_floor_sign", Vector3(x + 1.1, 0, zn + 0.5), 0.2)
 				"ext":
-					_q(e, "red", Vector3(x, 0.95, zn + 0.1), Vector3(0.15, 0.5, 0.15))
-					_q(e, "red", Vector3(x, 1.6, zn + 0.02), Vector3(0.22, 0.22, 0.02))
+					_qm(e, "extinguisher", Vector3(x, 0.7, zn + 0.13))
+					_qm(e, "sign_fire", Vector3(x, 1.5, zn + 0.012))
 				"reel":
-					_q(round, "red", Vector3(x, 1.3, zn + 0.1), Vector3(0.62, 0.16, 0.62), Basis(Vector3.RIGHT, PI * 0.5))
-					_q(round, "dark", Vector3(x, 1.3, zn + 0.19), Vector3(0.2, 0.03, 0.2), Basis(Vector3.RIGHT, PI * 0.5))
+					_qm(e, "hose_reel", Vector3(x, 0.97, zn + 0.12))
 				"cabinets":
 					for k in 3:
 						_q(e, "steel", Vector3(x + k * 1.1, 1.0, zn + 0.24), Vector3(1.0, 2.0, 0.46))
@@ -2374,34 +2408,21 @@ func _dress_corridor() -> void:
 						_q(e, "yellow", Vector3(x + k * 1.1 + 0.25, 1.45, zn + 0.475), Vector3(0.16, 0.14, 0.006))
 					solid(Vector3(x + 1.1, 1.0, zn + 0.24), Vector3(3.2, 2.0, 0.46))
 				"crate":
-					_q(e, "wood", Vector3(x, 0.07, zn + 0.42), Vector3(1.2, 0.14, 0.8))
-					_q(e, "wood", Vector3(x, 0.6, zn + 0.42), Vector3(1.1, 0.92, 0.7))
-					_q(e, "dark", Vector3(x, 0.6, zn + 0.775), Vector3(0.5, 0.3, 0.005))
+					_qm(e, "wooden_crate", Vector3(x, 0, zn + 0.5), 0.0, 1.05)
 					solid(Vector3(x, 0.55, zn + 0.42), Vector3(1.2, 1.1, 0.8))
 				"chairs":
-					for k in 5:
-						_q(e, "dark", Vector3(x, 0.45 + k * 0.1, zn + 0.3 + k * 0.012), Vector3(0.46, 0.05, 0.46))
-					_q(e, "dark", Vector3(x, 1.0, zn + 0.1), Vector3(0.44, 0.7, 0.05))
-					for c: Vector2 in [Vector2(-0.2, 0.1), Vector2(0.2, 0.1), Vector2(-0.2, 0.5), Vector2(0.2, 0.5)]:
-						_q(e, "alu", Vector3(x + c.x, 0.22, zn + c.y), Vector3(0.03, 0.44, 0.03))
-					solid(Vector3(x, 0.5, zn + 0.3), Vector3(0.5, 1.0, 0.5))
+					_qm(e, "stacked_chairs", Vector3(x, 0, zn + 0.56))
+					solid(Vector3(x, 0.5, zn + 0.5), Vector3(1.3, 1.0, 0.9))
 				"trolley":
-					_q(e, "steel", Vector3(x, 0.5, zn + 0.36), Vector3(1.0, 0.04, 0.6))
-					_q(e, "steel", Vector3(x, 0.14, zn + 0.36), Vector3(1.0, 0.04, 0.6))
-					_q(e, "alu", Vector3(x - 0.1, 0.57, zn + 0.36), Vector3(0.7, 0.09, 0.46))
-					_q(e, "alu", Vector3(x - 0.05, 0.67, zn + 0.36), Vector3(0.7, 0.09, 0.46), Basis(Vector3.UP, 0.06))
-					_q(e, "steel", Vector3(x + 0.5, 0.75, zn + 0.36), Vector3(0.03, 0.6, 0.56))
+					_qm(e, "platform_trolley", Vector3(x, 0, zn + 0.42), 0.0)
 					solid(Vector3(x, 0.4, zn + 0.36), Vector3(1.0, 0.8, 0.6))
 				"boxes":
-					_q(e, "card", Vector3(x, 0.25, zn + 0.32), Vector3(0.6, 0.5, 0.6))
-					_q(e, "card", Vector3(x + 0.68, 0.2, zn + 0.28), Vector3(0.55, 0.4, 0.5), Basis(Vector3.UP, 0.1))
-					_q(e, "card", Vector3(x + 0.1, 0.68, zn + 0.3), Vector3(0.45, 0.36, 0.45), Basis(Vector3.UP, -0.2))
+					_qm(e, "cardboard_boxes", Vector3(x + 0.3, 0, zn + 0.38), 0.15)
 					solid(Vector3(x + 0.3, 0.4, zn + 0.3), Vector3(1.3, 0.8, 0.6))
 				"bins":
-					for k in 3:
-						_q(e, ["green", "tote", "panel"][k], Vector3(x + k * 0.52, 0.42, zn + 0.26), Vector3(0.46, 0.84, 0.46))
-						_q(e, "dark", Vector3(x + k * 0.52, 0.86, zn + 0.26), Vector3(0.48, 0.04, 0.48))
-					solid(Vector3(x + 0.52, 0.44, zn + 0.26), Vector3(1.5, 0.88, 0.46))
+					for k in 2:
+						_qm(e, "wheelie_bin", Vector3(x + k * 1.3, 0, zn + 0.42), (k - 0.5) * 0.12)
+					solid(Vector3(x + 0.65, 0.5, zn + 0.4), Vector3(2.5, 1.0, 0.8))
 		for it: Array in south:
 			var x: float = it[0]
 			if x < x0 or x >= x1:
@@ -2414,8 +2435,8 @@ func _dress_corridor() -> void:
 					var zone := sign_text(r, "DATA HALL · ZONE %s" % ("A" if x < 20.0 else "B"), Vector3(x, 2.5, zs - 0.02), Basis(Vector3.UP, PI), 0.0046, Color(0.36, 0.38, 0.42))
 					zone.layers = r.layers
 				"ext":
-					_q(e, "red", Vector3(x, 0.95, zs - 0.1), Vector3(0.15, 0.5, 0.15))
-					_q(e, "red", Vector3(x, 1.6, zs - 0.02), Vector3(0.22, 0.22, 0.02))
+					_qm(e, "extinguisher", Vector3(x, 0.7, zs - 0.13), PI)
+					_qm(e, "sign_fire", Vector3(x, 1.5, zs - 0.012), PI)
 				"board2":
 					_q(e, "white", Vector3(x, 1.55, zs - 0.02), Vector3(1.8, 1.0, 0.02))
 					sign_text(r, "NIGHTS: one technician on site.\nCall the operations desk before every task.", Vector3(x, 1.6, zs - 0.06), Basis(Vector3.UP, PI), 0.0012, Color(0.08, 0.08, 0.09))

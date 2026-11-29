@@ -1,0 +1,30 @@
+extinguisher|A red fire extinguisher, steel cylinder with black rubber hose, black handle and a small pressure gauge, realistic industrial equipment, single object
+office_chair|A black office swivel chair with mesh backrest, armrests and a five-star base on caster wheels, realistic, single object
+gas_cylinder|One tall red compressed gas cylinder for a fire suppression system, steel bottle with brass valve and protective collar on top, industrial
+hose_reel|One red wall-mounted fire hose reel, round steel drum with coiled red hose and brass nozzle, industrial
+pallet_truck|One yellow manual hand pallet jack truck with long steel forks, black handle and small wheels, warehouse equipment
+pump|One industrial centrifugal water pump with a blue ribbed electric motor, cast iron volute and flanges, mounted on a steel base frame
+pressure_tank|One red vertical expansion vessel pressure tank standing on three short legs, with a pipe connection at the bottom, plant room equipment
+flight_case|One closed black road flight case with aluminium edges, steel ball corners, butterfly latches and a handle
+crash_cart|One grey steel data centre crash cart trolley on caster wheels with a flat monitor and a keyboard on the top shelf
+cardboard_boxes|One neat stack of three brown cardboard shipping boxes sealed with tape, one small box on top of two larger ones
+step_ladder|One aluminium A-frame folding step ladder standing open, with a yellow plastic top cap
+traffic_cone|One orange traffic cone with a white reflective band and a black square base
+wet_floor_sign|One yellow plastic A-frame caution wet floor sign standing open
+tote|One closed blue plastic storage tote crate with a hinged interlocking lid, euro container
+pallet_boxes|One wooden euro pallet loaded with a cube of brown cardboard boxes wrapped in clear stretch film
+cable_drum|One large wooden cable drum reel standing upright on its rim, wound with thick yellow cable
+vending_machine|One tall dark grey snack vending machine with a glass front showing shelves of snacks, a keypad and a delivery flap
+water_cooler|One white office water cooler dispenser with a blue water bottle on top
+lockers|One row of four tall grey steel staff lockers with vents and small handles, standing side by side
+mop_bucket|One yellow janitor mop bucket on wheels with a wringer and a mop standing in it
+stacked_chairs|One stack of five black plastic stacking chairs with chrome legs
+platform_trolley|One steel platform hand trolley cart with a folding push handle and four caster wheels, carrying two grey server chassis
+wheelie_bin|One dark green plastic wheelie bin with a closed lid and two wheels
+wooden_crate|One closed wooden shipping crate made of plywood panels with timber battens, stencilled markings
+security_camera|One white bullet CCTV security camera with a sun shield on a short adjustable wall bracket arm
+server_chassis|One 2U rack server chassis pulled out, brushed aluminium box with drive bays and vents on the front
+toolbox|One red steel cantilever toolbox with a carry handle, closed, slightly worn
+hi_vis_jacket|One orange high-visibility safety jacket with grey reflective stripes hanging flat from a single coat hook, front view, empty jacket
+fire_panel|One red wall-mounted fire alarm control panel box with a small LCD screen, rows of indicator LEDs, buttons and a key switch on its front, front view
+epo_button|One emergency stop station: a yellow wall-mounted box with a large red mushroom push button on its front under a hinged clear cover
