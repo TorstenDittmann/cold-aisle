@@ -11,7 +11,7 @@ in this repository.
 
 Each download was then made small for the web build with glTF Transform:
 
-    gltf-transform resize in.glb out.glb --width 512 --height 512
+    gltf-transform resize in.glb out.glb --width 256 --height 256
     gltf-transform weld out.glb out.glb
     gltf-transform simplify out.glb out.glb --ratio 0.4 --error 0.03   # small props only
     gltf-transform prune out.glb out.glb
