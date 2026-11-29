@@ -32,7 +32,7 @@ The build is single-threaded, so it needs no special server headers. Zip the con
 - `scripts/atmos.gd` is the air: one number, dread, that climbs through the night and drives the fog, which strip lights are out, the patches of dead racks, mist, cold air from the floor, swaying cable, rack doors that move unseen, the figure at the end of the aisle, and every sound that has a place in the hall. It changes nothing you can do.
 - `scripts/door.gd`, `player.gd`, `figure.gd`, `handheld.gd`, `terminal.gd`, `cctv.gd`, `sound.gd` are what their names say.
 - `shaders/rack_front.gdshader` draws every rack LED procedurally. `floor.gdshader` is the tile floor, `surface.gdshader` the panelled walls and tiled ceilings, `rack_body.gdshader` the sides and louvred backs of the racks, `door_leaf.gdshader` the badge doors, `cabinet.gdshader` the steel cabinets (UPS, chillers, lockers, desk), `crate.gdshader` the boarded crates, `post.gdshader` the lens and its teal and red grade, `mist.gdshader`, `steam.gdshader` and `cable.gdshader` the air and what moves in it, `cage_mesh.gdshader` the wire of Cage 7, `cctv.gdshader` the security monitors.
-- `audio/` is synthesised by `tools/gen_audio.py` (numpy and ffmpeg). Nothing is sampled.
+- `audio/` is built from CC0 field recordings by `tools/build_audio.py` (numpy and ffmpeg), which also prints a quality table; four electronic tones come from `tools/gen_audio.py`. Sources are in `CREDITS.md`.
 
 ## Tests
 

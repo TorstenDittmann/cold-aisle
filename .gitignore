@@ -1,3 +1,5 @@
 .godot/
 build/
 *.import.tmp
+tools/.audio_src/
+__pycache__/

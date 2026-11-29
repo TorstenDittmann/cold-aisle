@@ -1,6 +1,7 @@
 extends Node
 ## All sound. The building is never silent until you make it silent: every room has a bed of
-## fan noise, and the beds cross-fade as you walk. Everything is in audio/, made by tools/gen_audio.py.
+## fan noise, and the beds cross-fade as you walk. Everything is in audio/: recordings cut and
+## looped by tools/build_audio.py, and four electronic tones from tools/gen_audio.py.
 
 const BEDS := ["bed_room", "bed_hall_a", "bed_hall_b", "bed_plant", "bed_plenum"]
 const BED_DB := {"bed_room": -14.0, "bed_hall_a": -5.0, "bed_hall_b": -4.0, "bed_plant": -2.0, "bed_plenum": -8.0}
@@ -96,7 +97,7 @@ func set_bed(name: String) -> void:
 
 func alarm(on: bool) -> void:
 	if on and not _alarm.playing:
-		_alarm.volume_db = -9.0
+		_alarm.volume_db = -4.0
 		_alarm.play()
 	elif not on:
 		_alarm.stop()
