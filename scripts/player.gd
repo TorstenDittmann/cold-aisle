@@ -22,6 +22,7 @@ var touch_move := Vector2.ZERO  # the on-screen stick
 var touch_jog := false
 var touch_crouch := false
 var auto_dir := Vector3.ZERO  # tests only: walk this way as if a key were held
+var walk_to := Vector3.INF    # the hands ask for this: step to here, then stand still
 
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
@@ -154,6 +155,14 @@ func _physics_process(delta: float) -> void:
 		dir = dir.normalized()
 	if auto_dir != Vector3.ZERO:
 		dir = auto_dir.normalized()
+	if walk_to != Vector3.INF:
+		var gap := Vector3(walk_to.x - global_position.x, 0.0, walk_to.z - global_position.z)
+		if gap.length() < 0.06:
+			walk_to = Vector3.INF
+			dir = Vector3.ZERO
+		else:
+			dir = gap.normalized() * minf(1.0, gap.length() / 0.25 + 0.25)
+			speed = minf(speed, WALK_SPEED)
 	var want := dir * speed
 	velocity.x = move_toward(velocity.x, want.x, 14.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z, 14.0 * delta)

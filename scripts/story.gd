@@ -594,6 +594,8 @@ func _world_for_act(n: int) -> void:
 	(kit.props["note1"] as Node3D).visible = not notes.has("note1")
 	(kit.props["note2"] as Node3D).visible = not notes.has("note2")
 	(kit.props["note3"] as Node3D).visible = not notes.has("note3")
+	for hid: String in ["hatch_b", "hatch_mmr", "hatch_cage"]:
+		kit.open_hatch(hid, false)
 	kit.set_damper(flags.has("damper"))
 	kit.set_fibre_lit(flags.has("fibre"))
 	kit.set_pulse(-100.0, 0.0)

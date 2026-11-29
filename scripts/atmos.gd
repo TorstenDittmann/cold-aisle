@@ -17,7 +17,7 @@ const Kit := preload("res://scripts/build.gd")
 const ACT_CLOCK := [0.0, 1320.0, 1390.0, 1470.0, 1520.0, 1570.0]
 const ACT_CAP := [0.0, 1385.0, 1465.0, 1516.0, 1566.0, 1620.0]
 const MIST_N := 8
-const STEAM_N := 5
+const STEAM_N := 3
 const CABLE_N := 6
 const DOOR_N := 2
 const HUM_N := 4
@@ -206,12 +206,12 @@ func _feel(delta: float) -> void:
 	if _room != "" and kit.rooms.has(_room):
 		lit = 1.0 if kit.rooms[_room].lit else 0.4
 	if _in_hall:
-		dens = 0.046 + 0.05 * dread
+		dens = 0.034 + 0.03 * dread
 	elif _room == "plenum":
 		dens = 0.1
 		lit = 0.5
 	elif _room == "chillers":
-		dens = 0.05 + 0.03 * dread
+		dens = 0.04 + 0.02 * dread
 	_fog_d = lerpf(_fog_d, dens, 1.0 - exp(-0.8 * delta))
 	_fog_e = lerpf(_fog_e, lit, 1.0 - exp(-1.5 * delta))
 	var env: Environment = game.env
@@ -438,7 +438,7 @@ func _build_mist() -> void:
 
 func _place_mist() -> void:
 	var torch: bool = game.player.torch.visible and not game.cine.playing
-	var amount := 0.75 + 1.1 * dread
+	var amount := 0.6 + 0.6 * dread
 	if not _in_hall:
 		for e: Dictionary in _mist:
 			(e["n"] as Node3D).visible = false
@@ -523,8 +523,8 @@ func _build_steam(rng: RandomNumberGenerator) -> void:
 	var shader: Shader = load("res://shaders/steam.gdshader")
 	for i in STEAM_N:
 		var q := QuadMesh.new()
-		q.size = Vector2(1.1, 2.3)
-		q.center_offset = Vector3(0, 1.15, 0)
+		q.size = Vector2(0.7, 1.7)
+		q.center_offset = Vector3(0, 0.85, 0)
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		var mi := MeshInstance3D.new()
@@ -540,8 +540,8 @@ func _build_steam(rng: RandomNumberGenerator) -> void:
 			var z := rng.randf_range(4.0, 9.0)
 			while z < top - 2.0:
 				if z < Kit.GAP_Z0 - 1.0 or z > Kit.GAP_Z1 + 1.0:
-					_steam_slots.append({"p": Vector3(kit.aisle_x(id, a) + rng.randf_range(-0.45, 0.45), 0.02, z), "hall": id, "a": a, "seed": rng.randf() * 20.0})
-				z += rng.randf_range(7.0, 13.0)
+					_steam_slots.append({"p": Vector3(kit.aisle_x(id, a) + rng.randf_range(-0.2, 0.2), 0.0, z), "hall": id, "a": a, "seed": rng.randf() * 20.0})
+				z += rng.randf_range(14.0, 24.0)
 	var dx := Kit.CH_DX
 	for p: Vector3 in [Vector3(28.5 + dx, 2.5, 1.2), Vector3(28.5 + dx, 2.5, 6.6), Vector3(32.4 + dx, 2.6, 8.9), Vector3(33.0 + dx, 0.05, 2.0)]:
 		_steam_slots.append({"p": p, "hall": "", "a": 0, "seed": rng.randf() * 20.0})
@@ -582,7 +582,7 @@ func _place_steam() -> void:
 		var sl: Dictionary = _steam_slots[e["slot"]]
 		var m: ShaderMaterial = e["m"]
 		m.set_shader_parameter("torch", 1.0 if torch else 0.0)
-		m.set_shader_parameter("amount", 0.8 + 0.8 * dread)
+		m.set_shader_parameter("amount", 0.6 + 0.5 * dread)
 		var lit := 0.8 if sl["hall"] == "" else _light_at(sl["hall"], sl["a"], sl["p"])
 		if sl["hall"] == "" and _room != "" and not kit.rooms[_room].lit:
 			lit = 0.2

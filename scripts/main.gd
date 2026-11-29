@@ -880,6 +880,8 @@ func _shot(args: Dictionary) -> void:
 		var v: PackedStringArray = args["at"].split(",")
 		player.place(Vector3(float(v[0]), float(v[1]), float(v[2])), float(v[3]) if v.size() > 3 else 0.0)
 	player.torch.visible = args.has("torch")
+	if args.has("pitch"):
+		player._pitch = float(args["pitch"])
 	if args.has("all"):
 		_show_all = true
 	if args.has("touch"):

@@ -9,7 +9,16 @@ uniform float torch = 0.0;
 uniform float amount = 1.0;
 uniform float seed = 0.0;
 
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+
 varying vec3 vp;
+
+// 0 where something solid stands just behind this bit of air, so it never shows a cut edge
+float soft(vec2 suv, mat4 inv_proj, float reach) {
+	float d = texture(depth_tex, suv).r;
+	vec4 v = inv_proj * vec4(vec3(suv, d) * 2.0 - 1.0, 1.0);
+	return clamp((-v.z / v.w + vp.z) / reach, 0.0, 1.0);
+}
 
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -39,12 +48,13 @@ void fragment() {
 	float width = mix(0.22, 0.95, sqrt(up));
 	float body = smoothstep(width, width * 0.25, abs(x));
 	float n = vn(vec2(x * 2.4 + seed, up * 3.6 - t * 1.6)) * 0.6 + vn(vec2(x * 5.0, up * 8.0 - t * 2.6)) * 0.4;
-	float a = body * smoothstep(0.28, 0.72, n) * smoothstep(1.0, 0.25, up) * smoothstep(0.0, 0.06, up);
+	float a = body * smoothstep(0.28, 0.72, n) * smoothstep(0.9, 0.2, up) * smoothstep(0.0, 0.22, up);
 	// it comes in breaths
 	a *= 0.35 + 0.65 * smoothstep(-0.2, 0.6, sin(TIME * 0.42 + seed * 6.0));
 	float dist = length(vp);
 	a *= smoothstep(0.5, 1.8, dist) * smoothstep(20.0, 12.0, dist);
 	float c = -normalize(vp).z;
 	float beam = torch * smoothstep(0.84, 0.975, c) / (1.0 + dist * dist * 0.02);
-	ALBEDO = colour * a * amount * (lit * 0.3 + beam * 0.9);
+	a *= soft(SCREEN_UV, INV_PROJECTION_MATRIX, 0.45);
+	ALBEDO = colour * a * amount * (lit * 0.1 + beam * 0.4);
 }

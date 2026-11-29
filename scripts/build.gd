@@ -654,7 +654,7 @@ func _build_small_rooms() -> void:
 	prop(mmr, Vector3(17.93, 1.3, -9.0), Vector3(0.06, 0.3, 0.2), mat(Color(0.5, 0.42, 0.08), 0.6))
 	sign_text(mmr, "PLENUM DAMPER P-7", Vector3(17.9, 1.62, -9.0), Basis(Vector3.UP, -PI * 0.5), 0.0009)
 	usable("damper", Vector3(17.8, 1.3, -9.0), Vector3(0.4, 0.6, 0.5))
-	prop(mmr, Vector3(16.5, 0.012, -7.4), Vector3(0.6, 0.02, 0.6), mat(Color(0.42, 0.34, 0.06), 0.7))
+	floor_hatch(mmr, "hatch_mmr", Vector3(16.5, 0.0, -7.4), mmr.layers, 0.4)
 	usable("hatch_mmr", Vector3(16.5, 0.15, -7.4), Vector3(0.7, 0.3, 0.7))
 	spots["mmr_hatch"] = [Vector3(16.5, 0.02, -8.3), 0.0]
 
@@ -788,7 +788,7 @@ func _build_hall(id: String, ox: float, bit0: int, is_b: bool) -> void:
 		sign_text(r, "EPO · ZONE B", Vector3(ox, 1.62, -END_PAD + 0.07), Basis(), 0.0011)
 		usable("epo_b", Vector3(ox, 1.3, -END_PAD + 0.15), Vector3(0.5, 0.6, 0.3))
 		var hx := ox - AISLE_PITCH
-		props["hatch_b"] = prop(r, Vector3(hx, 0.012, AISLE_LEN + 1.3), Vector3(0.6, 0.02, 0.6), mat(Color(0.42, 0.34, 0.06), 0.7), all)
+		floor_hatch(r, "hatch_b", Vector3(hx, 0.0, AISLE_LEN + 1.3), all, -0.7)
 		usable("hatch_b", Vector3(hx, 0.15, AISLE_LEN + 1.3), Vector3(0.7, 0.3, 0.7))
 		spots["hall_b_hatch"] = [Vector3(hx, 0.02, AISLE_LEN + 0.4), 0.0]
 		_rack_usable("rack_b07", ox, -1.0, 6)
@@ -974,7 +974,7 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 	haze_mat.shader = _haze_shader
 	if is_b:
 		haze_mat.set_shader_parameter("colour", Vector3(1.0, 0.8, 0.58))
-		haze_mat.set_shader_parameter("strength", 0.025)
+		haze_mat.set_shader_parameter("strength", 0.014)
 	var strips := int(floor(length / STRIP_GAP)) + 1
 	var z0 := (length - (strips - 1) * STRIP_GAP) * 0.5
 	var quad := QuadMesh.new()
@@ -1235,9 +1235,80 @@ func _build_cage(r: Room, h: Dictionary) -> void:
 	box(r, Vector3(x0 + 3.14, 0.75, cz), Vector3(0.06, 0.6, 0.42), mat(Color(0.05, 0.05, 0.055), 0.8), layers)
 	usable("console7", Vector3(x0 + 2.2, 1.0, cz), Vector3(0.6, 1.2, 1.3))
 	props["cage_light"] = omni(r, Vector3(x0 + 3.0, 2.6, cz + 0.3), TEAL, 2.6, 7.5, layers)
-	prop(r, Vector3(x0 + 1.2, 0.012, z1 - 1.3), Vector3(0.6, 0.02, 0.6), mat(Color(0.42, 0.34, 0.06), 0.7), layers)
+	floor_hatch(r, "hatch_cage", Vector3(x0 + 1.2, 0.0, z1 - 1.3), layers, 2.2)
 	usable("hatch_cage", Vector3(x0 + 1.2, 0.15, z1 - 1.3), Vector3(0.7, 0.3, 0.7))
 	spots["cage"] = [Vector3(x0 + 1.2, 0.02, z1 - 2.2), 0.0]
+
+
+## A way down through the raised floor: one tile taped off, in a steel frame. Lifted, it
+## lies to one side with the suction lifter still on it, and the shaft is open.
+func floor_hatch(r: Room, id: String, at: Vector3, layers: int, aside: float) -> void:
+	var steel := mat(Color(0.3, 0.31, 0.33), 0.4, 0.7)
+	for e: float in [-1.0, 1.0]:
+		prop(r, at + Vector3(e * 0.315, 0.008, 0), Vector3(0.03, 0.016, 0.66), steel, layers)
+		prop(r, at + Vector3(0, 0.008, e * 0.315), Vector3(0.6, 0.016, 0.03), steel, layers)
+	var tile_mat := ShaderMaterial.new()
+	tile_mat.shader = load("res://shaders/hatch_tile.gdshader")
+	var tile := prop(r, at + Vector3(0, 0.014, 0), Vector3(0.6, 0.028, 0.6), tile_mat, layers)
+	# the lifter: two cups and a handle, left on the tile
+	var lifter := Node3D.new()
+	tile.add_child(lifter)
+	var rubber := mat(Color(0.03, 0.03, 0.035), 0.7)
+	var red := mat(Color(0.55, 0.07, 0.04), 0.45, 0.2)
+	for e: float in [-1.0, 1.0]:
+		var cup := CylinderMesh.new()
+		cup.top_radius = 0.035
+		cup.bottom_radius = 0.058
+		cup.height = 0.03
+		cup.radial_segments = 10
+		var ci := MeshInstance3D.new()
+		ci.mesh = cup
+		ci.material_override = rubber
+		ci.position = Vector3(e * 0.1, 0.03, 0)
+		ci.layers = layers
+		lifter.add_child(ci)
+		box_in(lifter, Vector3(e * 0.1, 0.07, 0), Vector3(0.022, 0.06, 0.022), red, layers)
+	box_in(lifter, Vector3(0, 0.105, 0), Vector3(0.25, 0.024, 0.03), red, layers)
+	lifter.visible = false
+	var hole_mat := ShaderMaterial.new()
+	hole_mat.shader = load("res://shaders/hatch_hole.gdshader")
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.6, 0.6)
+	var hole := MeshInstance3D.new()
+	hole.mesh = plane
+	hole.material_override = hole_mat
+	hole.position = at + Vector3(0, 0.004, 0)
+	hole.layers = layers
+	hole.visible = false
+	r.extra.add_child(hole)
+	# the top of the ladder, which only shows once the tile is off
+	var rungs := Node3D.new()
+	r.extra.add_child(rungs)
+	rungs.position = at
+	for e: float in [-1.0, 1.0]:
+		box_in(rungs, Vector3(e * 0.17, 0.02, 0.26), Vector3(0.03, 0.05, 0.03), steel, layers)
+	box_in(rungs, Vector3(0, 0.03, 0.26), Vector3(0.37, 0.025, 0.025), steel, layers)
+	rungs.visible = false
+	props[id] = tile
+	props[id + "_parts"] = {"tile": tile, "lifter": lifter, "hole": hole, "rungs": rungs, "home": tile.position, "aside": aside}
+
+
+func open_hatch(id: String, open := true) -> void:
+	if not props.has(id + "_parts"):
+		return
+	var p: Dictionary = props[id + "_parts"]
+	var tile: Node3D = p["tile"]
+	(p["hole"] as Node3D).visible = open
+	(p["rungs"] as Node3D).visible = open
+	(p["lifter"] as Node3D).visible = open
+	if open:
+		# dragged off to one side, one corner up on the frame
+		var dir := Vector3(cos(float(p["aside"])), 0, sin(float(p["aside"])))
+		tile.position = (p["home"] as Vector3) + dir * 0.68 + Vector3(0, 0.03, 0)
+		tile.rotation = Vector3(0.05, float(p["aside"]) * 0.4 + 0.3, 0.07)
+	else:
+		tile.position = p["home"]
+		tile.rotation = Vector3.ZERO
 
 
 func open_cage_gate() -> void:
@@ -1308,7 +1379,7 @@ func _build_plenum() -> void:
 	var concrete := mat(Color(0.1, 0.1, 0.1), 0.95)
 	box(r, mid + Vector3(0, -0.1, 0), Vector3(w, 0.2, d), concrete)
 	solid(mid + Vector3(0, -0.1, 0), Vector3(w, 0.2, d))
-	box(r, mid + Vector3(0, PLENUM_H + 0.1, 0), Vector3(w, 0.2, d), mat(Color(0.05, 0.05, 0.055), 0.7, 0.4))
+	box(r, mid + Vector3(0, PLENUM_H + 0.1, 0), Vector3(w, 0.2, d), surface_mat(Color(0.16, 0.16, 0.17), 0.0, 0.6))
 	solid(mid + Vector3(0, PLENUM_H + 0.1, 0), Vector3(w, 0.2, d))
 
 	var walls: Array[Vector3] = []
@@ -1331,7 +1402,7 @@ func _build_plenum() -> void:
 	# walls: one draw call, one collider per run of cells
 	var wall_mesh := BoxMesh.new()
 	wall_mesh.size = Vector3(CELL, PLENUM_H, CELL)
-	wall_mesh.material = mat(Color(0.07, 0.07, 0.075), 0.9)
+	wall_mesh.material = surface_mat(Color(0.13, 0.13, 0.135), 0.0, 1.8)
 	_multi(r, wall_mesh, walls, Vector3(0, PLENUM_H * 0.5, 0))
 	for row in rows:
 		var c := 0
@@ -1350,35 +1421,88 @@ func _build_plenum() -> void:
 	post_mesh.material = mat(Color(0.2, 0.2, 0.21), 0.5, 0.7)
 	_multi(r, post_mesh, posts, Vector3(0, PLENUM_H * 0.5, 0))
 
-	# cable everywhere, and one fibre that is not on any schedule
-	var runs: Array[Transform3D] = []
+	# what holds the floor up: a head and a foot on every post, and stringers between them
+	var plate_mesh := BoxMesh.new()
+	plate_mesh.size = Vector3(0.12, 0.012, 0.12)
+	plate_mesh.material = post_mesh.material
+	var plates: Array[Vector3] = []
+	var bars: Array[Transform3D] = []
+	for p in posts:
+		plates.append(p + Vector3(0, 0.006, 0))
+		plates.append(p + Vector3(0, PLENUM_H - 0.035, 0))
 	for cell: Vector2i in open:
-		for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
-			var nb: Vector2i = cell + step
-			if _cell(nb.x, nb.y) == "#":
-				continue
-			var a := cell_pos(cell.x, cell.y)
-			var b := cell_pos(nb.x, nb.y)
-			var off := Vector3(0, 0.03, 0.45) if step.x == 1 else Vector3(-0.45, 0.03, 0)
-			runs.append(Transform3D(Basis() if step.x == 1 else Basis(Vector3.UP, PI * 0.5), (a + b) * 0.5 + off))
-	var run_mesh := BoxMesh.new()
-	run_mesh.size = Vector3(CELL, 0.04, 0.04)
-	run_mesh.material = mat(Color(0.5, 0.34, 0.03), 0.6)
-	_multi_t(r, run_mesh, runs)
+		var p := cell_pos(cell.x, cell.y)
+		for e: float in [-0.78, 0.78]:
+			bars.append(Transform3D(Basis(), p + Vector3(0, PLENUM_H - 0.02, e)))
+			bars.append(Transform3D(Basis(Vector3.UP, PI * 0.5), p + Vector3(e, PLENUM_H - 0.02, 0)))
+	_multi(r, plate_mesh, plates, Vector3.ZERO)
+	var bar_mesh := BoxMesh.new()
+	bar_mesh.size = Vector3(CELL, 0.03, 0.025)
+	bar_mesh.material = post_mesh.material
+	_multi_t(r, bar_mesh, bars)
+
+	# Cable. Years of it, pulled by different people: every run starts and ends in the floor
+	# above, wanders, sags where it is hung, crosses the others and leaves slack in coils.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7741
+	var ends: Array[Vector2i] = []
+	for cell: Vector2i in open:
+		var n := 0
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if _cell(cell.x + step.x, cell.y + step.y) != "#":
+				n += 1
+		if n != 2:
+			ends.append(cell)
+	var shades: Array[Color] = [Color(0.04, 0.04, 0.045), Color(0.04, 0.04, 0.045), Color(0.3, 0.3, 0.31), Color(0.75, 0.55, 0.06), Color(0.08, 0.22, 0.6), Color(0.6, 0.6, 0.56), Color(0.55, 0.1, 0.06), Color(0.75, 0.55, 0.06)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lane := 0
+	for i in 22:
+		var from: Vector2i = ends[rng.randi() % ends.size()]
+		var to: Vector2i = ends[rng.randi() % ends.size()]
+		if i < 6:
+			to = open[rng.randi() % open.size()]
+		var cells := _plenum_path(from, to)
+		if cells.size() < 4:
+			continue
+		lane += 1
+		var hung := i % 3 == 0
+		var off := Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
+		if hung:
+			off = Vector2(signf(off.x) * rng.randf_range(0.35, 0.62), signf(off.y) * rng.randf_range(0.35, 0.62))
+		st.set_color(shades[rng.randi() % shades.size()])
+		_tube(st, _cable_line(cells, off, hung, rng, 0.012 + 0.004 * (lane % 5)), rng.randf_range(0.011, 0.024))
+	var cable_mat := StandardMaterial3D.new()
+	cable_mat.vertex_color_use_as_albedo = true
+	cable_mat.roughness = 0.55
+	var cables := MeshInstance3D.new()
+	cables.mesh = st.commit()
+	cables.material_override = cable_mat
+	cables.layers = r.layers
+	r.visual.add_child(cables)
+	# and one fibre that is not on any schedule: meet-me room to Cage 7, unbroken
 	fibre_mat = StandardMaterial3D.new()
 	fibre_mat.albedo_color = Color(0.5, 0.34, 0.03)
 	fibre_mat.roughness = 0.6
 	fibre_mat.emission = Color(1.0, 0.25, 0.05)
-	var path := _plenum_path(marks["M"], marks["C"])
-	var fibre: Array[Transform3D] = []
-	for i in path.size() - 1:
-		var a := cell_pos(path[i].x, path[i].y)
-		var b := cell_pos(path[i + 1].x, path[i + 1].y)
-		fibre.append(Transform3D(Basis() if path[i].y == path[i + 1].y else Basis(Vector3.UP, PI * 0.5), (a + b) * 0.5 + Vector3(0, 0.035, 0)))
-	var fibre_mesh := BoxMesh.new()
-	fibre_mesh.size = Vector3(CELL + 0.04, 0.04, 0.04)
-	fibre_mesh.material = fibre_mat
-	_multi_t(r, fibre_mesh, fibre)
+	var fst := SurfaceTool.new()
+	fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tube(fst, _cable_line(_plenum_path(marks["M"], marks["C"]), Vector2(-0.12, 0.1), false, rng, 0.05, false), 0.014)
+	var fibre := MeshInstance3D.new()
+	fibre.mesh = fst.commit()
+	fibre.material_override = fibre_mat
+	fibre.layers = r.layers
+	r.visual.add_child(fibre)
+	# what gets left behind down here
+	var bits: Array[Transform3D] = []
+	for i in 90:
+		var cell: Vector2i = open[rng.randi() % open.size()]
+		var p := cell_pos(cell.x, cell.y) + Vector3(rng.randf_range(-0.8, 0.8), 0.006, rng.randf_range(-0.8, 0.8))
+		bits.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rng.randf_range(0.4, 2.2), 1.0, rng.randf_range(0.3, 1.0))), p))
+	var bit_mesh := BoxMesh.new()
+	bit_mesh.size = Vector3(0.05, 0.012, 0.03)
+	bit_mesh.material = mat(Color(0.16, 0.15, 0.13), 0.9)
+	_multi_t(r, bit_mesh, bits)
 
 	# hatches: a square of light from the room above
 	var ladder := mat(Color(0.3, 0.3, 0.32), 0.5, 0.6)
@@ -1388,7 +1512,11 @@ func _build_plenum() -> void:
 		var colour: Color = {"H": WARM, "M": COOL, "C": TEAL}[key]
 		box(r, p + Vector3(0, PLENUM_H - 0.01, 0), Vector3(0.6, 0.02, 0.6), glow_mat(colour * 0.5, 1.5))
 		omni(r, p + Vector3(0, PLENUM_H - 0.25, 0), colour, 0.9, 3.5, r.layers)
-		box(r, p + Vector3(0.36, PLENUM_H * 0.5, 0), Vector3(0.04, PLENUM_H, 0.4), ladder)
+		for e: float in [-1.0, 1.0]:
+			box(r, p + Vector3(0.36, PLENUM_H * 0.5, e * 0.19), Vector3(0.035, PLENUM_H, 0.035), ladder)
+			box(r, p + Vector3(0.36, 0.01, e * 0.19), Vector3(0.09, 0.02, 0.09), ladder)
+		for k in 4:
+			box(r, p + Vector3(0.36, 0.2 + k * 0.28, 0), Vector3(0.024, 0.024, 0.38), ladder)
 		var id: String = {"H": "hatch_h_up", "M": "hatch_m", "C": "hatch_c"}[key]
 		usable(id, p + Vector3(0.36, 0.6, 0), Vector3(0.36, 1.2, 0.7))
 		spots["plenum_" + key.to_lower()] = [p + Vector3(-0.2, 0.02, 0), -PI * 0.5]
@@ -1407,6 +1535,98 @@ func _build_plenum() -> void:
 	props["note3"] = prop(r, np + Vector3(0.3, 0.02, 0.1), Vector3(0.09, 0.01, 0.06), mat(Color(0.75, 0.75, 0.72), 0.5))
 	prop(r, np + Vector3(0.1, 0.03, -0.2), Vector3(0.16, 0.05, 0.05), mat(Color(0.12, 0.12, 0.13), 0.4, 0.5))
 	usable("note3", np + Vector3(0.2, 0.2, 0), Vector3(0.9, 0.5, 0.9))
+
+
+## The line one cable takes through the crawl space: down out of the floor above, along
+## the route with a wander of its own, and back up. `hung` cables sag between the stringers
+## they are tied to; the rest lie on the slab at height `lift`, with a coil of slack somewhere.
+func _cable_line(cells: Array[Vector2i], off: Vector2, hung: bool, rng: RandomNumberGenerator, lift: float, coil := true) -> PackedVector3Array:
+	var flat: Array[Vector2] = []
+	for c in cells:
+		var p := cell_pos(c.x, c.y)
+		flat.append(Vector2(p.x, p.z) + off)
+	for pass_i in 3:   # round the corners off
+		var next: Array[Vector2] = [flat[0]]
+		for i in flat.size() - 1:
+			next.append(flat[i].lerp(flat[i + 1], 0.25))
+			next.append(flat[i].lerp(flat[i + 1], 0.75))
+		next.append(flat[-1])
+		flat = next
+	# walk it in even steps
+	var pts: Array[Vector2] = []
+	var carry := 0.0
+	for i in flat.size() - 1:
+		var seg := flat[i].distance_to(flat[i + 1])
+		var t := carry
+		while t < seg:
+			pts.append(flat[i].lerp(flat[i + 1], t / seg))
+			t += 0.12
+		carry = t - seg
+	pts.append(flat[-1])
+	var n := pts.size()
+	var ph := rng.randf() * 100.0
+	var amp := 0.02 if hung else rng.randf_range(0.03, 0.09)
+	var coil_at := rng.randi_range(n / 4, 3 * n / 4) if coil and not hung and rng.randf() < 0.45 else -1
+	var out := PackedVector3Array()
+	var run := 0.0
+	for i in n:
+		var dir := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		run += 0.12
+		var edge := smoothstep(0.0, 6.0, float(mini(i, n - 1 - i)))
+		var q := pts[i] + side * amp * edge * (sin(run * 1.3 + ph) + 0.6 * sin(run * 3.1 + ph * 1.7) + 0.3 * sin(run * 7.3 + ph * 0.3))
+		var y := lift + 0.012 * maxf(0.0, sin(run * 0.9 + ph * 2.0)) * 2.0
+		if hung:
+			# tied up every stringer or so, and not evenly
+			var span := fposmod(run + ph, 1.8) / 1.8
+			y = PLENUM_H - 0.07 - (0.1 + 0.16 * sin(floor((run + ph) / 1.8) * 12.9 + ph) ** 2) * sin(span * PI)
+		# both ends go up through the floor above
+		var from_end := float(mini(i, n - 1 - i)) * 0.12
+		var rise := 1.0 - smoothstep(0.0, 0.55, from_end)
+		y = lerpf(y, PLENUM_H + 0.02, rise * rise)
+		out.append(Vector3(q.x, PLENUM_Y + y, q.y))
+		if i == coil_at:
+			var rad := rng.randf_range(0.14, 0.24)
+			var centre := q + side * rad
+			var a0 := (q - centre).angle()
+			var turns := rng.randf_range(1.6, 2.8)
+			var steps := int(turns * 14.0)
+			for k in range(1, steps):
+				var a := a0 + TAU * turns * k / steps
+				var rr := rad * (1.0 + 0.12 * sin(k * 0.9 + ph))
+				out.append(Vector3(centre.x + cos(a) * rr, PLENUM_Y + y + 0.035 * sin(PI * k / steps) + 0.004 * (k % 14), centre.y + sin(a) * rr))
+			# back to where it left off
+			var steps2 := int(fposmod(-turns, 1.0) * 14.0)
+			for k in steps2:
+				var a := a0 + TAU * turns + TAU * fposmod(-turns, 1.0) * (k + 1) / (steps2 + 1)
+				out.append(Vector3(centre.x + cos(a) * rad, PLENUM_Y + y + 0.01, centre.y + sin(a) * rad))
+	return out
+
+
+## A five-sided tube along `line`, added to `st` in its current colour.
+func _tube(st: SurfaceTool, line: PackedVector3Array, radius: float) -> void:
+	var n := line.size()
+	if n < 2:
+		return
+	var sides := 5
+	var ring0 := []
+	for i in n:
+		var t := (line[mini(i + 1, n - 1)] - line[maxi(i - 1, 0)]).normalized()
+		var ref := Vector3.UP if absf(t.y) < 0.9 else Vector3.RIGHT
+		var u := t.cross(ref).normalized()
+		var v := u.cross(t)
+		var ring := []
+		for k in sides:
+			var a := TAU * k / sides
+			ring.append(u * cos(a) + v * sin(a))
+		if i > 0:
+			for k in sides:
+				var k1 := (k + 1) % sides
+				var quad := [[i - 1, ring0[k]], [i, ring[k1]], [i, ring[k]], [i - 1, ring0[k]], [i - 1, ring0[k1]], [i, ring[k1]]]
+				for c: Array in quad:
+					st.set_normal(c[1])
+					st.add_vertex(line[c[0]] + (c[1] as Vector3) * radius)
+		ring0 = ring
 
 
 func set_damper(open: bool) -> void:
