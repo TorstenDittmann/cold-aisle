@@ -28,3 +28,22 @@ toolbox|One red steel cantilever toolbox with a carry handle, closed, slightly w
 hi_vis_jacket|One orange high-visibility safety jacket with grey reflective stripes hanging flat from a single coat hook, front view, empty jacket
 fire_panel|One red wall-mounted fire alarm control panel box with a small LCD screen, rows of indicator LEDs, buttons and a key switch on its front, front view
 epo_button|One emergency stop station: a yellow wall-mounted box with a large red mushroom push button on its front under a hinged clear cover
+security_desk|One long grey security reception desk counter, straight, with a flat laminate top and closed front panel, office furniture
+ups_cabinet|One tall grey UPS battery cabinet for a data centre, steel enclosure with a small LCD status display, ventilation grilles and a door handle on the front
+chiller_unit|One large grey industrial chiller unit, box shaped steel enclosure with louvred vent panels, access doors and a small control panel on the front
+breaker_panel|One grey wall-mounted electrical distribution board, wide flat steel panel with two rows of circuit breakers and labels, front view
+electrical_cabinet|One tall grey steel electrical switchgear cabinet with double doors, door handles, a yellow warning sticker and a small indicator lamp
+crac_unit|One tall data centre computer room air conditioner CRAC unit, wide grey steel cabinet with large perforated front doors and a small display
+power_panel|One small grey wall-mounted electrical junction box with a hinged door, a lock and a warning label
+bench|One changing room bench with wooden slat seat and black steel legs
+notice_board|One cork notice board with an aluminium frame, pinned with several sheets of paper, wall mounted, front view
+workbench|One steel workshop workbench with a thick wooden top and a lower shelf
+first_aid_box|One green wall-mounted first aid cabinet box with a white cross on the door
+key_cabinet|One grey steel wall-mounted key cabinet box with a lock, closed
+wall_clock|One round office wall clock with a black rim, white face and black hands
+waste_bin|One small black round office waste paper bin
+wood_pallet|One empty wooden euro pallet lying flat
+handheld|One rugged handheld barcode scanner terminal PDA with a small screen and keypad, dark grey with rubber bumpers, lying flat
+drop_box|One grey steel parcel drop box cabinet with a letter slot flap on the front and a lock
+extension_ladder|One long aluminium extension ladder, straight, standing upright
+gate_valve|One industrial gate valve with a red handwheel on top and blue flanged pipe ends
