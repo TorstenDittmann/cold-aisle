@@ -148,6 +148,7 @@ func build(game: Node, world_node: Node3D) -> void:
 	_build_doors()
 	_build_small_rooms()
 	_dress_rooms()
+	_dress_rooms_more()
 	_build_corridor()
 	_dress_corridor()
 	_build_hall("a", 0.0, 0, false)
@@ -851,6 +852,67 @@ func _extinguisher(r: Room, at: Vector3, out: Vector3) -> void:
 
 
 ## The things on the walls that say people work here: boards, signs, a coat, a clock.
+## What a night shift inherits from the day: stock in the dock, kit left in the plant rooms,
+## and the signs a site like this is obliged to hang.
+func _dress_rooms_more() -> void:
+	var paint := mat(Color(0.42, 0.35, 0.09), 0.75)
+	var north := -11.975
+	var dock: Room = rooms["dock"]
+	model(dock, "sign_cctv", Vector3(-8.2, 1.7, north), 0.0, -1, true)
+	model(dock, "pallet_boxes", Vector3(-2.95, 0, -10.9), 0.06)
+	solid(Vector3(-2.95, 0.62, -10.9), Vector3(1.3, 1.25, 1.3))
+	model(dock, "platform_trolley", Vector3(-8.35, 0, -7.4), PI * 0.5)
+	solid(Vector3(-8.35, 0.45, -7.4), Vector3(0.6, 0.9, 1.15))
+	model(dock, "traffic_cone", Vector3(-7.75, 0, -11.45), 0.4)
+	model(dock, "traffic_cone", Vector3(-3.95, 0, -11.5), 1.3)
+	model(dock, "cardboard_boxes", Vector3(-3.3, 0.15, -7.2), 0.3, -1, false, 0.9)
+
+	var trap: Room = rooms["mantrap"]
+	model(trap, "sign_cctv", Vector3(-0.5, 1.75, north), 0.0, -1, true)
+	model(trap, "sign_noentry", Vector3(0.975, 1.5, -10.4), -PI * 0.5, -1, true)
+	# where to stand while the doors make up their minds
+	for e: float in [-1.0, 1.0]:
+		box(trap, Vector3(-0.5 + e * 0.5, 0.003, -9.0), Vector3(0.1, 0.006, 1.1), paint)
+		box(trap, Vector3(-0.5, 0.003, -9.0 + e * 0.5), Vector3(0.9, 0.006, 0.1), paint)
+
+	var sec: Room = rooms["security"]
+	model(sec, "sign_exit", Vector3(5.0, 2.42, -6.115), PI, -1, true)
+
+	var mmr: Room = rooms["mmr"]
+	model(mmr, "sign_laser", Vector3(9.225, 1.6, -9.0), PI * 0.5, -1, true)
+	model(mmr, "sign_laser", Vector3(15.9, 1.6, north), 0.0, -1, true)
+	model(mmr, "cable_drum", Vector3(10.0, 0, -11.2), 0.5)
+	solid(Vector3(10.0, 0.48, -11.2), Vector3(0.9, 0.95, 0.9))
+	model(mmr, "tote", Vector3(9.75, 0, -6.75), PI * 0.5)
+	model(mmr, "tote", Vector3(9.75, 0.34, -6.75), PI * 0.5 + 0.12)
+	model(mmr, "cardboard_boxes", Vector3(9.8, 0, -7.75), 0.25, -1, false, 0.85)
+	solid(Vector3(9.75, 0.36, -7.2), Vector3(0.6, 0.72, 1.6))
+	model(mmr, "step_ladder", Vector3(17.35, 0, -11.25), -0.5)
+	solid(Vector3(17.35, 0.8, -11.25), Vector3(0.7, 1.6, 0.9))
+
+	var ups: Room = rooms["ups"]
+	model(ups, "sign_voltage", Vector3(25.975, 2.3, -9.0), -PI * 0.5, -1, true)
+	model(ups, "sign_voltage", Vector3(18.225, 1.8, -10.3), PI * 0.5, -1, true)
+	# the insulating mat you stand on to work on the strings
+	box(ups, Vector3(21.8, 0.006, -10.55), Vector3(6.4, 0.012, 0.86), mat(Color(0.03, 0.03, 0.034), 0.95))
+	box(ups, Vector3(21.8, 0.007, -10.08), Vector3(6.4, 0.012, 0.1), paint)
+	model(ups, "wheelie_bin", Vector3(25.25, 0, -6.6), PI)
+	solid(Vector3(25.25, 0.5, -6.6), Vector3(1.2, 1.0, 0.8))
+
+	var plant: Room = rooms["chillers"]
+	model(plant, "sign_ear", Vector3(31.6 + CH_DX, 1.45, -END_PAD + 0.03), 0.0, -1, true)
+	model(plant, "sign_voltage", Vector3(34.3 + CH_DX, 1.6, -END_PAD + 0.03), 0.0, -1, true)
+
+	# and on the corridor side of each door, what is behind it
+	var corr: Room = rooms["corridor"]
+	var wall := CORR_Z0 + 0.012
+	model(corr, "sign_voltage", Vector3(23.25, 1.5, wall), 0.0, -1, true)
+	model(corr, "sign_laser", Vector3(14.75, 1.5, wall), 0.0, -1, true)
+	model(corr, "sign_noentry", Vector3(15.1, 1.5, wall), 0.0, -1, true)
+	model(corr, "sign_cctv", Vector3(0.75, 1.5, wall), 0.0, -1, true)
+	model(corr, "sign_ear", Vector3(31.25 + CH_DX, 1.5, CORR_Z1 - 0.012), PI, -1, true)
+
+
 func _dress_rooms() -> void:
 	if OS.has_environment("MODEL_SIZES"):
 		for id: String in MODEL_H.keys() + MODEL_FIT.keys():
@@ -2070,8 +2132,8 @@ func _m(id: String) -> Material:
 			"line": mat(Color(0.5, 0.4, 0.06), 0.8),
 			"orange": mat(Color(0.85, 0.3, 0.05), 0.7),
 			"red": mat(Color(0.6, 0.06, 0.04), 0.5, 0.2),
-			"blue": mat(Color(0.08, 0.2, 0.42), 0.5, 0.3),
-			"pipe_r": mat(Color(0.42, 0.14, 0.08), 0.5, 0.3),
+			"blue": mat(Color(0.06, 0.12, 0.22), 0.6, 0.2),
+			"pipe_r": mat(Color(0.2, 0.085, 0.06), 0.6, 0.2),
 			"green": mat(Color(0.06, 0.38, 0.16), 0.6),
 			"white": mat(Color(0.62, 0.62, 0.6), 0.8),
 			"alu": mat(Color(0.5, 0.51, 0.52), 0.35, 0.8),
@@ -2154,6 +2216,14 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 	_q(e, "yellow", Vector3((x_w + x_e) * 0.5, 3.74, bz0 + 9.6), Vector3(x_e - x_w, 0.16, 0.32))
 	_q(round, "blue", Vector3(cx - 0.74, 3.6, bmid), Vector3(0.22, bz1 - bz0, 0.22), Basis(Vector3.RIGHT, PI * 0.5))
 	_q(round, "pipe_r", Vector3(cx + 0.74, 3.6, bmid), Vector3(0.22, bz1 - bz0, 0.22), Basis(Vector3.RIGHT, PI * 0.5))
+	# each run is flanged every few metres and hung from the slab on a strap
+	var jz := bz0 + 1.2
+	while jz < bz1:
+		for px: float in [-0.74, 0.74]:
+			_q(round, "steel", Vector3(cx + px, 3.6, jz), Vector3(0.3, 0.07, 0.3), Basis(Vector3.RIGHT, PI * 0.5))
+			_q(e, "dark", Vector3(cx + px, 3.6 + (HALL_CEIL - 3.6) * 0.5 + 0.06, jz + 0.5), Vector3(0.07, HALL_CEIL - 3.6, 0.03))
+			_q(e, "dark", Vector3(cx + px, 3.6, jz + 0.5), Vector3(0.27, 0.27, 0.035))
+		jz += 3.72
 
 	# the ends of the rows: a power panel on each, and a door across each hot aisle
 	var ends: Array = []
@@ -2387,6 +2457,12 @@ func _dress_corridor() -> void:
 		# services on the ceiling, a guide line on the floor
 		_q(round, "blue", Vector3(mid, 3.17, zs - 0.3), Vector3(0.2, len, 0.2), Basis(Vector3.BACK, PI * 0.5))
 		_q(round, "pipe_r", Vector3(mid, 3.17, zs - 0.52), Vector3(0.2, len, 0.2), Basis(Vector3.BACK, PI * 0.5))
+		var jx := x0 + 1.0
+		while jx < x1:
+			for pz: float in [0.3, 0.52]:
+				_q(round, "steel", Vector3(jx, 3.17, zs - pz), Vector3(0.27, 0.06, 0.27), Basis(Vector3.BACK, PI * 0.5))
+			_q(e, "dark", Vector3(jx + 0.6, 3.17, zs - 0.41), Vector3(0.035, 0.26, 0.5))
+			jx += 3.5
 		_q(e, "steel", Vector3(mid, 2.96, zn + 0.42), Vector3(len, 0.05, 0.5))
 		_q(e, "cable", Vector3(mid, 3.03, zn + 0.34), Vector3(len, 0.1, 0.14))
 		_q(e, "dark", Vector3(mid, 3.03, zn + 0.54), Vector3(len, 0.1, 0.18))

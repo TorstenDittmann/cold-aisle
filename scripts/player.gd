@@ -25,6 +25,7 @@ var auto_dir := Vector3.ZERO  # tests only: walk this way as if a key were held
 var walk_to := Vector3.INF
 var _breath := 0.0
 var _roll := 0.0
+var _iris := 1.0     # how far the torch is turned down for what it is pointed at
 var _fov0 := 66.0    # the hands ask for this: step to here, then stand still
 
 var _shape: CapsuleShape3D
@@ -215,8 +216,18 @@ func _physics_process(delta: float) -> void:
 		if c.has_meta("door") or (c.has_meta("use_id") and game.story.prompt_for(String(c.get_meta("use_id"))) != ""):
 			target = c
 
+	# the eye closes down when the lamp is on something near, so a wall at arm's length is lit
+	# and not bleached, and the beam still reaches the end of an aisle
+	if torch.visible:
+		var eye := camera.global_position
+		var beam := PhysicsRayQueryParameters3D.create(eye, eye - camera.global_transform.basis.z * 14.0, 1)
+		var lit_at := space.intersect_ray(beam)
+		var reach := 14.0 if lit_at.is_empty() else eye.distance_to(lit_at["position"])
+		var open_to := clampf(pow(reach / 5.5, 1.1), 0.1, 1.0)
+		_iris = lerpf(_iris, open_to, 1.0 - exp(-delta * (9.0 if open_to < _iris else 3.5)))
+	var lamp := 40.0 * _iris
 	if torch.visible and torch_flicker > 0.0:
 		var n := sin(Time.get_ticks_msec() * 0.031) * sin(Time.get_ticks_msec() * 0.0173)
-		torch.light_energy = 40.0 * (1.0 - torch_flicker * (0.5 + 0.5 * n) * (1.0 if randf() > 0.08 else 1.6))
+		torch.light_energy = lamp * (1.0 - torch_flicker * (0.5 + 0.5 * n) * (1.0 if randf() > 0.08 else 1.6))
 	else:
-		torch.light_energy = 40.0
+		torch.light_energy = lamp
