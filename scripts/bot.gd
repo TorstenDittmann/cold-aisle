@@ -63,6 +63,7 @@ func _plan(ending: String) -> Array:
 		["travel", "c_trap"], ["step", "to_security"],
 		["travel", "sec_d"],
 		["use", "handover"], ["close"],
+		["walk", Vector2(6.0, -9.2)], ["walk", Vector2(4.2, -9.3)],     # round the chair
 		["use", "handheld"], ["step", "swap"],
 		["pages"],
 		["travel", "a0_n", ["hall_a2"]],
