@@ -485,7 +485,7 @@ func act(id: String, at: Vector3) -> void:
 	if kind in ["lift", "climb", "swap"]:
 		_move(_left, reach * side + Vector3(0, 0, 0.04), 0.46, tilt * Vector3(1, -1, 1))
 	await get_tree().create_timer(0.45).timeout
-	hold = false
+	hold = kind == "take"      # a thing being picked up keeps you there until it is in the hand
 	var snd: Array = {"press": ["switch", -6.0], "plug": ["click_m", -4.0], "pull": ["latch", -8.0], "take": ["paper", -10.0], "drop": ["click_m", -8.0], "swap": ["click_m", -6.0], "lift": ["hatch", -5.0], "climb": ["cloth0", -10.0]}[kind]
 	if not (kind == "take" and id == "handheld"):
 		game.sound.play(snd[0], snd[1], randf_range(0.95, 1.05))
@@ -523,6 +523,7 @@ func act(id: String, at: Vector3) -> void:
 			_wrist(_right, Vector3(0.25, 0.1, 0.0), 0.35)
 			await _move(_right, Vector3(0.07, -0.17, -0.34), 0.38, Vector3(0.75, 0.3, 0.0)).finished
 			await get_tree().create_timer(0.12).timeout
+			hold = false
 			game.story.on_use(id)
 		"drop":
 			await _move(_right, reach + Vector3(0, -0.1, -0.05), 0.2, tilt).finished

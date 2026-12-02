@@ -775,7 +775,9 @@ func _build_small_rooms() -> void:
 	prop(sec, Vector3(6.2, 0.87, -11.3), Vector3(0.5, 0.13, 0.36), bezel)
 	for k in 4:
 		prop(sec, Vector3(6.02 + k * 0.05, 0.87, -11.115), Vector3(0.015, 0.015, 0.01), glow_mat(Color(0.1, 1.0, 0.35) if k != 2 else AMBER, 2.5))
-	prop(sec, Vector3(4.35, 0.85, -11.05), Vector3(0.08, 0.1, 0.08), mat(Color(0.6, 0.6, 0.58), 0.6))
+	cyl(sec, Vector3(4.35, 0.85, -11.05), 0.04, 0.095, mat(Color(0.32, 0.33, 0.34), 0.5))                 # a mug, gone cold
+	cyl(sec, Vector3(4.35, 0.893, -11.05), 0.033, 0.01, mat(Color(0.05, 0.035, 0.025), 0.3))
+	prop(sec, Vector3(4.4, 0.85, -11.05), Vector3(0.03, 0.05, 0.012), mat(Color(0.32, 0.33, 0.34), 0.5))
 	usable("cctv", Vector3(5.0, 1.75, -11.7), Vector3(2.6, 1.3, 0.5))
 	props["handheld"] = model(sec, "handheld", Vector3(3.8, 0.805, -11.0), 0.5, -1, true)
 	usable("handheld", Vector3(3.8, 0.9, -11.0), Vector3(0.5, 0.3, 0.5))
