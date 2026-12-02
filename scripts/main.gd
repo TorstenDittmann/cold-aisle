@@ -59,6 +59,7 @@ var _notify_t := 0.0
 var _banner: Label
 var _card: Label
 var _goal: Label
+var _goal_t := 0.0
 var _card_t := 0.0
 var _fps: Label
 var _hint: Label
@@ -162,7 +163,9 @@ func _process(delta: float) -> void:
 	var want := 10.0 if words != "" else 4.0
 	_reticle.size = _reticle.size.lerp(Vector2(want, want), 1.0 - exp(-18.0 * delta))
 	_reticle.position = win * 0.5 - _reticle.size * 0.5
+	# nothing sits in the middle of the picture until there is something there to use
 	_reticle.visible = started and not player.frozen
+	_reticle.modulate.a = move_toward(_reticle.modulate.a, 1.0 if words != "" else 0.0, delta * 6.0)
 
 	_toast_t -= delta
 	_toast.modulate.a = clampf(_toast_t, 0.0, 1.0) if not in_scene else 0.0
@@ -170,8 +173,16 @@ func _process(delta: float) -> void:
 	_notify.modulate.a = clampf(_notify_t, 0.0, 1.0) * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.01))
 	_card_t -= delta
 	_card.modulate.a = clampf(_card_t * 0.7, 0.0, 1.0) if not in_scene else 0.0
-	_goal.text = story.objective()
-	_goal.visible = started and not in_scene and not terminal.is_open and not cctv.is_open and not _ending.visible
+	# the task is on the handheld. On screen it shows for a few seconds when it changes, and
+	# while the game is paused; the rest of the time the picture is left alone
+	var task: String = story.objective()
+	if task != _goal.text:
+		_goal.text = task
+		_goal_t = 7.0
+	_goal_t -= delta
+	var show_goal: bool = paused or (_goal_t > 0.0 and not in_scene and not terminal.is_open and not cctv.is_open)
+	_goal.visible = started and not _ending.visible
+	_goal.modulate.a = move_toward(_goal.modulate.a, 1.0 if show_goal else 0.0, delta * 1.5)
 	_update_hints(delta)
 	if _fps.visible:
 		_fps.text = "%d fps · %d x %d · %d draws · %s" % [
@@ -692,6 +703,7 @@ func _build_lens_and_hud() -> void:
 	_card.position = Vector2(36, 62)
 	_goal = _label(13, QUIET, HORIZONTAL_ALIGNMENT_LEFT)
 	_goal.position = Vector2(36, 28)
+	_goal.z_index = 5
 	_fps = _label(12, AMBER, HORIZONTAL_ALIGNMENT_LEFT)
 	_anchor(_fps, Control.PRESET_BOTTOM_LEFT, Vector2(36, -62))
 	_fps.visible = false
@@ -762,9 +774,6 @@ func _build_lens_and_hud() -> void:
 	sub.position = Vector2(84, 240)
 	_title_info = _label(18, AMBER, HORIZONTAL_ALIGNMENT_LEFT, _title)
 	_title_info.position = Vector2(84, 330)
-	var foot := _label(12, Color(0.4, 0.42, 0.46), HORIZONTAL_ALIGNMENT_LEFT, _title)
-	foot.text = "about twenty minutes  ·  best with sound"
-	_anchor(foot, Control.PRESET_BOTTOM_LEFT, Vector2(84, -48))
 
 	# ending
 	_ending = Control.new()

@@ -718,13 +718,13 @@ func _build_small_rooms() -> void:
 	model(dock, "wooden_crate", Vector3(-8.25, 1.0, -10.9), 1.3, -1, false, 0.6)
 	model(dock, "wood_pallet", Vector3(-3.3, 0, -7.2), 0.15)
 	solid(Vector3(-3.3, 0.08, -7.2), Vector3(1.2, 0.16, 1.0))
-	sign_text(dock, "HALDEN DC-3\nGOODS IN", Vector3(-5.6, 3.0, -11.88), Basis(), 0.002)
+	pass
 	spots["dock"] = [Vector3(-6.2, 0.02, -9.0), -PI * 0.5]
 
 	var trap: Room = rooms["mantrap"]
 	_plain(trap, 0.5)
 	lamp(trap, -0.5, -9.0, 6.0, 6.0)
-	sign_text(trap, "ONE PERSON\nONE BADGE", Vector3(0.98, 1.9, -9.0), Basis(Vector3.UP, -PI * 0.5), 0.0016)
+	pass
 
 	# security desk: the hub. CCTV wall, the handheld, the returns bin.
 	var sec: Room = rooms["security"]
@@ -779,7 +779,7 @@ func _build_small_rooms() -> void:
 	usable("handheld", Vector3(3.8, 0.9, -11.0), Vector3(0.5, 0.3, 0.5))
 	model(sec, "drop_box", Vector3(7.9, 0, -11.3))
 	solid(Vector3(7.9, 0.35, -11.3), Vector3(0.6, 0.7, 0.6))
-	sign_text(sec, "RETURNS", Vector3(7.9, 0.5, -10.99), Basis(), 0.0011)
+	pass
 	usable("desk_bin", Vector3(7.9, 0.6, -11.2), Vector3(0.8, 1.0, 0.8))
 	model(sec, "lockers", Vector3(1.55, 0, -9.0), PI * 0.5)
 	solid(Vector3(1.6, 1.0, -9.0), Vector3(0.6, 2.0, 1.8))
@@ -802,7 +802,7 @@ func _build_small_rooms() -> void:
 	props["note2"] = prop(mmr, Vector3(11.0 + 5 * RACK_W, 1.45, -10.83), Vector3(0.16, 0.22, 0.01), mat(Color(0.7, 0.68, 0.6), 0.9))
 	usable("note2", Vector3(11.0 + 5 * RACK_W, 1.45, -10.8), Vector3(0.4, 0.5, 0.25))
 	prop(mmr, Vector3(17.93, 1.3, -9.0), Vector3(0.06, 0.3, 0.2), mat(Color(0.5, 0.42, 0.08), 0.6))
-	sign_text(mmr, "PLENUM DAMPER P-7", Vector3(17.9, 1.62, -9.0), Basis(Vector3.UP, -PI * 0.5), 0.0009)
+	pass
 	usable("damper", Vector3(17.8, 1.3, -9.0), Vector3(0.4, 0.6, 0.5))
 	floor_hatch(mmr, "hatch_mmr", Vector3(16.5, 0.0, -7.4), mmr.layers, 0.4)
 	usable("hatch_mmr", Vector3(16.5, 0.15, -7.4), Vector3(0.7, 0.3, 0.7))
@@ -823,7 +823,7 @@ func _build_small_rooms() -> void:
 	props["breaker_led"] = prop(ups, Vector3(25.86, 1.35, -9.3), Vector3(0.02, 0.05, 0.05), glow_mat(AMBER, 3.0))
 	usable("breaker_b2", Vector3(25.8, 1.4, -9.0), Vector3(0.4, 1.4, 1.8))
 	prop(ups, Vector3(18.23, 1.4, -8.0), Vector3(0.02, 0.3, 0.22), mat(Color(0.72, 0.7, 0.62), 0.9))
-	sign_text(ups, "BREAKER LOG", Vector3(18.26, 1.7, -8.0), Basis(Vector3.UP, PI * 0.5), 0.0009)
+	pass
 	usable("ups_log", Vector3(18.35, 1.4, -8.0), Vector3(0.3, 0.5, 0.4))
 
 
@@ -945,7 +945,7 @@ func _dress_rooms() -> void:
 	pass
 	model(sec, "key_cabinet", Vector3(8.93, 1.22, -8.7), -PI * 0.5, -1, true)
 	pass
-	sign_text(sec, "KEYS", Vector3(8.86, 1.86, -8.7), west, 0.0014)
+	pass
 	model(sec, "first_aid_box", Vector3(8.935, 1.38, -9.8), -PI * 0.5, -1, true)
 	pass
 	pass
@@ -960,7 +960,7 @@ func _dress_rooms() -> void:
 	prop(mmr, Vector3(9.34, 1.4, -8.0), Vector3(0.08, 0.26, 0.18), grey)
 	prop(mmr, Vector3(9.39, 1.44, -8.0), Vector3(0.04, 0.2, 0.05), dark)
 	prop(mmr, Vector3(9.37, 1.12, -7.97), Vector3(0.012, 0.36, 0.012), dark)
-	sign_text(mmr, "NOC 7000", Vector3(9.33, 1.66, -8.0), east, 0.0014)
+	pass
 	_extinguisher(mmr, Vector3(15.0, 0.75, -6.1), Vector3(0, 0, -1))
 
 	var ups: Room = rooms["ups"]
@@ -1093,7 +1093,7 @@ func _build_hall(id: String, ox: float, bit0: int, is_b: bool) -> void:
 	if is_b:
 		_build_cage(r, h)
 		model(r, "epo_button", Vector3(ox, 1.18, -END_PAD + 0.07), 0.0, all, true)
-		sign_text(r, "EPO · ZONE B", Vector3(ox, 1.62, -END_PAD + 0.07), Basis(), 0.0011)
+		pass
 		usable("epo_b", Vector3(ox, 1.3, -END_PAD + 0.15), Vector3(0.5, 0.6, 0.3))
 		var hx := ox - AISLE_PITCH
 		floor_hatch(r, "hatch_b", Vector3(hx, 0.0, AISLE_LEN + 1.3), all, -0.7)
@@ -1105,11 +1105,11 @@ func _build_hall(id: String, ox: float, bit0: int, is_b: bool) -> void:
 		props["b07_light"] = omni(r, Vector3(ox - FRONT_X + 0.3, 1.25, 6.5 * RACK_W), AMBER, 0.6, 2.4, all)
 	else:
 		model(r, "fire_panel", Vector3(2.0, 1.2, HALL_Z1 - 0.07), PI, all, true)
-		sign_text(r, "FP-A", Vector3(2.0, 1.85, HALL_Z1 - 0.07), Basis(Vector3.UP, PI), 0.0013)
+		pass
 		usable("fire_panel_a", Vector3(2.0, 1.4, HALL_Z1 - 0.2), Vector3(0.7, 0.8, 0.3))
 		props["fp_light"] = omni(r, Vector3(2.0, 1.5, HALL_Z1 - 0.5), Color(1.0, 0.15, 0.08), 0.7, 4.5, all | shell)
 		model(r, "epo_button", Vector3(0.0, 1.18, -END_PAD + 0.07), 0.0, all, true)
-		sign_text(r, "GAS ABORT", Vector3(0.0, 1.62, -END_PAD + 0.07), Basis(), 0.0011)
+		pass
 		usable("abort_a", Vector3(0.0, 1.3, -END_PAD + 0.15), Vector3(0.5, 0.6, 0.3))
 		_rack_usable("rack_a147", 0.0, -1.0, 7)
 		props["fault_led"] = prop(r, Vector3(-FRONT_X + 0.02, 1.25, 7.5 * RACK_W), Vector3(0.02, 0.05, 0.05), glow_mat(AMBER, 5.0), all)
@@ -1698,7 +1698,7 @@ func _build_chillers() -> void:
 		cyl(r, Vector3(px + 0.1, 2.0, pz - 0.28), 0.085, 0.05, iron).rotation.z = PI * 0.5
 		cyl(r, Vector3(px + 0.13, 2.0, pz - 0.28), 0.07, 0.01, dial).rotation.z = PI * 0.5
 		solid(Vector3(px, 0.6, pz), Vector3(0.62, 1.2, 1.3))
-		sign_text(r, "P-%d" % (i + 1), Vector3(px + 0.33, 0.42, pz + 0.3), Basis(Vector3.UP, PI * 0.5), 0.0018)
+		pass
 	model(r, "pressure_tank", Vector3(28.75 + dx, 0, 8.0), 0.0)
 	cyl(r, Vector3(28.75 + dx, 2.3, 8.0), 0.06, 1.1, pipe)
 	solid(Vector3(28.75 + dx, 0.9, 8.0), Vector3(0.72, 1.8, 0.72))
@@ -1717,8 +1717,8 @@ func _build_chillers() -> void:
 	prop(r, Vector3(px0, 1.72, pz0 + 0.115), Vector3(0.36, 0.22, 0.01), glow_mat(Color(0.12, 0.3, 0.2), 1.1))
 	for k in 4:
 		prop(r, Vector3(px0 - 0.3 + k * 0.2, 1.36, pz0 + 0.115), Vector3(0.05, 0.05, 0.02), glow_mat(AMBER if k == 1 else Color(0.1, 1.0, 0.35), 2.2))
-	sign_text(r, "PLANT CONTROL", Vector3(px0, 2.02, pz0 + 0.12), Basis.IDENTITY, 0.0018)
-	sign_text(r, "EAR PROTECTION\nBEYOND THIS POINT", Vector3(31.6 + dx, 2.1, pz0 - 0.1), Basis.IDENTITY, 0.002, Color(0.2, 0.35, 0.6))
+	pass
+	pass
 	spots["chillers"] = [Vector3(31.6 + dx, 0.02, 3.3), -PI * 0.5]
 
 
@@ -2265,7 +2265,7 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 			_q(round, "blue", Vector3(wx, 3.2, uz + 0.6), Vector3(0.17, 2.2, 0.17))
 			_q(round, "pipe_r", Vector3(wx, 3.2, uz + 0.9), Vector3(0.17, 2.2, 0.17))
 			solid(Vector3(wx, 1.05, uz), Vector3(0.8, 2.1, 2.3))
-			sign_text(r, "CRAH %s-%02d" % [zone, b * 2 + k + 1], Vector3(wx + face * 0.41, 1.85, uz), Basis(Vector3.UP, face * PI * 0.5), 0.0016)
+			pass
 	# columns down the spine between the two zones
 	if a == AISLES - 1 and not is_b:
 		var col := {}
@@ -2297,7 +2297,7 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 			3:
 				_q(e, "dark", Vector3(ix, 1.4, wz + 0.05), Vector3(0.2, 0.32, 0.1))
 				_q(e, "steel", Vector3(ix, 1.75, wz + 0.02), Vector3(0.3, 0.12, 0.02))
-				sign_text(r, "OPS 2001", Vector3(ix, 1.75, wz + 0.06), Basis(), 0.0011, Color(0.05, 0.05, 0.05))
+				pass
 		if a == MID:
 			var big := sign_text(r, "ZONE %s" % zone, Vector3(ox - 2.2, 2.6, wz + 0.02), Basis(), 0.006, Color(0.3, 0.32, 0.35))
 			big.layers = shell
@@ -2318,7 +2318,7 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 					_q(e, "steel", Vector3(cx, 1.78, sz - 0.3), Vector3(2.3, 0.06, 0.06))
 					_q(e, "steel", Vector3(cx, 1.1, sz - 0.46), Vector3(2.4, 0.05, 0.04))
 					_q(e, "steel", Vector3(cx + 1.15, 2.6, sz - 0.3), Vector3(0.06, 1.7, 0.06))
-					sign_text(r, "IG-541 · DO NOT ISOLATE", Vector3(cx, 2.1, sz - 0.02), Basis(Vector3.UP, PI), 0.0016)
+					pass
 					solid(Vector3(cx, 0.9, sz - 0.3), Vector3(2.4, 1.8, 0.5))
 				1:
 					for k in 2:
@@ -2518,7 +2518,7 @@ func _dress_corridor() -> void:
 					solid(Vector3(x, 0.6, zn + 0.2), Vector3(0.34, 1.2, 0.36))
 				"board":
 					_qm(e, "notice_board", Vector3(x, 1.0, zn + 0.025))
-					sign_text(r, "DAYS SINCE LAST INCIDENT   1123", Vector3(x, 2.12, zn + 0.02), Basis(), 0.0013)
+					pass
 				"mop":
 					_qm(e, "mop_bucket", Vector3(x, 0, zn + 0.35), 0.4)
 					_qm(e, "wet_floor_sign", Vector3(x + 1.1, 0, zn + 0.5), 0.2)
