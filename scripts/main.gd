@@ -152,12 +152,13 @@ func _process(delta: float) -> void:
 	# reticle and the words under it
 	var target: Object = player.target
 	var words := ""
-	if target != null and not player.frozen:
+	if target != null and not player.frozen and not hands.busy:
 		var key := "" if touch.active else "E   "
 		if target.has_meta("door"):
 			words = key + "badge reader · " + String((target.get_meta("door") as Node).title)
 		else:
-			words = key + String(story.prompt_for(String(target.get_meta("use_id"))))
+			var what := String(story.prompt_for(String(target.get_meta("use_id"))))
+			words = key + what if what != "" else ""
 	_prompt.text = words
 	_prompt.position = Vector2((win.x - _prompt.size.x) * 0.5, win.y * 0.5 + 26.0)
 	var want := 10.0 if words != "" else 4.0
@@ -182,7 +183,7 @@ func _process(delta: float) -> void:
 	_goal_t -= delta
 	var show_goal: bool = paused or (_goal_t > 0.0 and not in_scene and not terminal.is_open and not cctv.is_open)
 	_goal.visible = started and not _ending.visible
-	_goal.modulate.a = move_toward(_goal.modulate.a, 1.0 if show_goal else 0.0, delta * 1.5)
+	_goal.modulate.a = 0.0 if terminal.is_open or cctv.is_open else move_toward(_goal.modulate.a, 1.0 if show_goal else 0.0, delta * 1.5)
 	_update_hints(delta)
 	if _fps.visible:
 		_fps.text = "%d fps · %d x %d · %d draws · %s" % [

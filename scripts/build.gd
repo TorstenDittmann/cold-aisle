@@ -149,6 +149,8 @@ func build(game: Node, world_node: Node3D) -> void:
 	_build_small_rooms()
 	_dress_rooms()
 	_dress_rooms_more()
+	for fit: Array in [["dock", -6.0], ["mantrap", -0.5], ["security", 5.0], ["mmr", 13.5], ["ups", 22.0]]:
+		_services(rooms[fit[0]], fit[1])
 	_build_corridor()
 	_dress_corridor()
 	_build_hall("a", 0.0, 0, false)
@@ -783,7 +785,7 @@ func _build_small_rooms() -> void:
 	usable("desk_bin", Vector3(7.9, 0.6, -11.2), Vector3(0.8, 1.0, 0.8))
 	model(sec, "lockers", Vector3(1.55, 0, -9.0), PI * 0.5)
 	solid(Vector3(1.6, 1.0, -9.0), Vector3(0.6, 2.0, 1.8))
-	prop(sec, Vector3(6.2, 0.815, -11.0), Vector3(0.22, 0.015, 0.3), mat(Color(0.72, 0.7, 0.62), 0.9))
+	props["handover"] = prop(sec, Vector3(6.2, 0.815, -11.0), Vector3(0.22, 0.015, 0.3), mat(Color(0.72, 0.7, 0.62), 0.9))
 	usable("handover", Vector3(6.2, 0.9, -11.0), Vector3(0.5, 0.3, 0.5))
 	spots["desk"] = [Vector3(5.0, 0.02, -9.6), 0.0]
 
@@ -822,7 +824,7 @@ func _build_small_rooms() -> void:
 	sign_text(ups, "PANEL B\nB1  B2  B3  B4  B5  B6", Vector3(25.86, 1.85, -9.0), Basis(Vector3.UP, -PI * 0.5), 0.0011)
 	props["breaker_led"] = prop(ups, Vector3(25.86, 1.35, -9.3), Vector3(0.02, 0.05, 0.05), glow_mat(AMBER, 3.0))
 	usable("breaker_b2", Vector3(25.8, 1.4, -9.0), Vector3(0.4, 1.4, 1.8))
-	prop(ups, Vector3(18.23, 1.4, -8.0), Vector3(0.02, 0.3, 0.22), mat(Color(0.72, 0.7, 0.62), 0.9))
+	props["ups_log"] = prop(ups, Vector3(18.23, 1.4, -8.0), Vector3(0.02, 0.3, 0.22), mat(Color(0.72, 0.7, 0.62), 0.9))
 	pass
 	usable("ups_log", Vector3(18.35, 1.4, -8.0), Vector3(0.3, 0.5, 0.4))
 
@@ -852,6 +854,51 @@ func _extinguisher(r: Room, at: Vector3, out: Vector3) -> void:
 
 
 ## The things on the walls that say people work here: boards, signs, a coat, a clock.
+## What the electricians and the fire contractor left on every room: trunking under the ceiling,
+## a switch and a socket by the door with the conduit that feeds them, an extract grille, and
+## detectors overhead. `door_x` is where the room's door to the corridor is.
+func _services(r: Room, door_x: float) -> void:
+	var x0 := r.rect.position.x
+	var x1 := r.rect.end.x
+	var north := ROOM_Z0 + 0.02
+	var south := ROOM_Z1 - 0.1
+	var trunk := mat(Color(0.33, 0.34, 0.36), 0.6, 0.1)
+	var plate := mat(Color(0.5, 0.51, 0.5), 0.5)
+	var dark := mat(Color(0.03, 0.03, 0.035), 0.6)
+	# trunking along the north and west walls, with a made corner
+	prop(r, Vector3((x0 + x1) * 0.5, 3.0, north + 0.04), Vector3(x1 - x0 - 0.06, 0.1, 0.07), trunk)
+	prop(r, Vector3(x0 + 0.045, 3.0, (ROOM_Z0 + south) * 0.5), Vector3(0.07, 0.1, south - ROOM_Z0), trunk)
+	var cx := x0 + 0.7
+	while cx < x1 - 0.3:
+		prop(r, Vector3(cx, 3.0, north + 0.043), Vector3(0.03, 0.115, 0.08), plate)
+		cx += 1.5
+	# by the door: the switch, a double socket, and the drop that feeds them
+	var sx := door_x - 0.98
+	prop(r, Vector3(sx, 1.25, south - 0.012), Vector3(0.09, 0.09, 0.024), plate)
+	prop(r, Vector3(sx, 1.25, south - 0.026), Vector3(0.03, 0.045, 0.01), mat(Color(0.7, 0.7, 0.68), 0.4))
+	prop(r, Vector3(sx, 2.29, south - 0.02), Vector3(0.07, 1.98, 0.035), trunk)
+	if sx - 0.62 > x0 + 0.3:
+		prop(r, Vector3(sx - 0.62, 0.42, south - 0.012), Vector3(0.16, 0.09, 0.024), plate)
+		for e: float in [-1.0, 1.0]:
+			prop(r, Vector3(sx - 0.62 + e * 0.04, 0.42, south - 0.026), Vector3(0.045, 0.045, 0.006), dark)
+		prop(r, Vector3(sx - 0.31, 0.42, south - 0.02), Vector3(0.55, 0.045, 0.03), trunk)
+		prop(r, Vector3(sx, 0.81, south - 0.02), Vector3(0.07, 0.82, 0.035), trunk)
+	# an extract grille high on the east wall
+	prop(r, Vector3(x1 - 0.02, 2.72, -7.5), Vector3(0.04, 0.42, 0.78), trunk)
+	prop(r, Vector3(x1 - 0.035, 2.72, -7.5), Vector3(0.03, 0.34, 0.7), dark)
+	for k in 4:
+		prop(r, Vector3(x1 - 0.05, 2.6 + k * 0.08, -7.5), Vector3(0.03, 0.025, 0.7), trunk)
+	# detectors on the ceiling, each with its lamp
+	var white := mat(Color(0.55, 0.56, 0.55), 0.5)
+	for dz: float in [-10.3, -7.6]:
+		var at := Vector3((x0 + x1) * 0.5 + 0.9, CEIL_Y - 0.02, dz)
+		var det := cyl(r, at, 0.075, 0.045, white, 0.055)
+		det.rotation.x = PI
+		r.visual.remove_child(det)
+		r.extra.add_child(det)
+		prop(r, at + Vector3(0.05, -0.028, 0), Vector3(0.012, 0.012, 0.012), glow_mat(Color(1.0, 0.12, 0.06), 2.2))
+
+
 ## What a night shift inherits from the day: stock in the dock, kit left in the plant rooms,
 ## and the signs a site like this is obliged to hang.
 func _dress_rooms_more() -> void:

@@ -13,7 +13,7 @@ const SAVE_PATH := "user://cold_aisle.cfg"
 const ACT_CLOCK := [0.0, 1320.0, 1390.0, 1470.0, 1520.0, 1570.0]   # 22:00 23:10 00:30 01:20 02:10
 const ACT_CAP := [0.0, 1385.0, 1465.0, 1516.0, 1566.0, 1620.0]
 const ACT_NAME := ["", "HANDOVER", "TICKETS", "OUT OF SYNC", "UNDER THE FLOOR", "CAGE 7"]
-const NOTE_ORDER := ["label", "note1", "note2", "note3"]
+const NOTE_ORDER := ["handover", "label", "ups_log", "note1", "note2", "note3"]
 const NOTES := {
 	"label": "[b]ASSET LABEL[/b]  from the failed drive, Zone A K-147\nHALDEN DC-3 · ZONE B · ROW P · 07\nZone B has rows A to N.",
 	"note1": "[b]NOTE[/b]  taped inside the CH-2 panel\nIt writes the door log before the doors open. I checked three nights running.\nIt only holds while you go where it says. Use the other door and watch what it does.\nThe tile at the far end of Zone B, between rows I and J, is loose. I left the lifter here.\nDo not jog in there. It hears the tiles.\n  D. Marsh, nights",
@@ -311,9 +311,9 @@ func prompt_for(id: String) -> String:
 		"desk_bin":
 			return "Drop the dead drive in returns" if step == "return" else ""
 		"handover":
-			return "Read the handover sheet"
+			return "" if notes.has("handover") else "Take the handover sheet"
 		"ups_log":
-			return "Read the breaker log"
+			return "" if notes.has("ups_log") else "Take the breaker log"
 		"cctv":
 			return "Watch the cameras" if have_handheld else ""
 		"rack_b07":
@@ -383,11 +383,19 @@ func on_use(id: String) -> void:
 		"cctv":
 			_use_cctv()
 		"handover":
+			if notes.has("handover"):
+				return
+			add_note("handover")
+			(kit.props["handover"] as Node3D).visible = false
 			game.sound.play("tick", -8.0)
-			game.terminal.show_screen("HANDOVER SHEET · nights", READS["handover"])
+			game.terminal.show_screen("HANDOVER SHEET · saved to the handheld", READS["handover"])
 		"ups_log":
+			if notes.has("ups_log"):
+				return
+			add_note("ups_log")
+			(kit.props["ups_log"] as Node3D).visible = false
 			game.sound.play("tick", -8.0)
-			game.terminal.show_screen("BREAKER LOG · panel B", READS["ups_log"])
+			game.terminal.show_screen("BREAKER LOG · saved to the handheld", READS["ups_log"])
 		"rack_b07":
 			_console_b()
 		"breaker_b2":
@@ -592,6 +600,8 @@ func _world_for_act(n: int) -> void:
 	_beacon(n == 2 and flags.has("hot") and not flags.has("b_cleared"))
 	(kit.props["handheld"] as Node3D).visible = not have_handheld
 	(kit.props["note1"] as Node3D).visible = not notes.has("note1")
+	(kit.props["handover"] as Node3D).visible = not notes.has("handover")
+	(kit.props["ups_log"] as Node3D).visible = not notes.has("ups_log")
 	(kit.props["note2"] as Node3D).visible = not notes.has("note2")
 	(kit.props["note3"] as Node3D).visible = not notes.has("note3")
 	for hid: String in ["hatch_b", "hatch_mmr", "hatch_cage"]:

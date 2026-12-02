@@ -23,6 +23,18 @@ var _right: Node3D
 var _left: Node3D
 var _item: MeshInstance3D
 var _items := {}
+var _meshes := {}
+
+## The torch is a real thing too: held low in the left fist, lens out of the little-finger
+## side, the way a guard carries one. The beam comes from its lens and follows the hand.
+const TORCH_AT := Vector3(-0.25, -0.185, -0.42)
+var _rig: Node3D
+var _lens: Node3D
+var _lens_at := Vector3.ZERO
+var _tk := 0.0
+var _two := false          # both hands are busy: the torch is tucked under the arm
+var _sway := Vector2.ZERO
+var _last := Basis()
 
 ## The handheld is a real thing: a rugged tablet held up in the right hand. Its screen is
 ## drawn sharp on top by handheld.gd, which asks where the corners are.
@@ -38,7 +50,7 @@ func build(g: Node) -> void:
 	_item = MeshInstance3D.new()
 	_item.layers = 0xFFFFF
 	_item.visible = false
-	_right.add_child(_item)
+	(_right.get_meta("hand") as Node3D).add_child(_item)
 	_items = {
 		"drive": [Vector3(0.11, 0.028, 0.16), _mat(Color(0.5, 0.51, 0.53), 0.5)],
 		"cable": [Vector3(0.022, 0.022, 0.5), _mat(Color(0.85, 0.58, 0.04), 0.0)],
@@ -47,31 +59,69 @@ func build(g: Node) -> void:
 	}
 	visible = false
 	_build_device()
+	_build_torch()
 
 
 func _build_device() -> void:
 	device = Node3D.new()
 	get_parent().add_child(device)
-	var rubber := _mat(Color(0.11, 0.115, 0.125), 0.0)
-	var edge := _mat(Color(0.75, 0.3, 0.05), 0.0)
+	var rubber := _mat(Color(0.12, 0.125, 0.14), 0.0)
+	var bumper := _mat(Color(0.2, 0.205, 0.22), 0.0)
+	for m: ShaderMaterial in [rubber, bumper]:
+		m.set_shader_parameter("glow", 0.3)      # its own screen lights its edges
+	var gloss := _mat(Color(0.02, 0.022, 0.026), 0.8)
+	var accent := _mat(Color(0.4, 0.3, 0.12), 0.0)
+	var metal := _mat(Color(0.32, 0.33, 0.35), 0.6)
 	var glass := StandardMaterial3D.new()
 	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glass.albedo_color = Color(0.035, 0.04, 0.046)
-	_part(device, Vector3(0, -0.006, -0.011), Vector3(SCREEN.x + 0.04, SCREEN.y + 0.056, 0.018), rubber)
-	_part(device, Vector3(0, 0, -0.001), Vector3(SCREEN.x, SCREEN.y, 0.004), glass)
+	glass.albedo_color = Color(0.03, 0.036, 0.044)
+	var bw := SCREEN.x + 0.046
+	var bh := SCREEN.y + 0.066
+	var mid := Vector3(0, -0.004, -0.011)
+	var flat := Basis()                              # a cylinder standing: used for the side rails
+	var deep := Basis(Vector3.RIGHT, PI * 0.5)       # and one pointing at the eye: the round corners
+	_part(device, mid, Vector3(bw - 0.03, bh, 0.018), rubber)
+	_part(device, mid, Vector3(bw, bh - 0.03, 0.018), rubber)
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
-			_part(device, Vector3(sx * (SCREEN.x * 0.5 + 0.012), sy * (SCREEN.y * 0.5 + 0.012) - 0.006, -0.011), Vector3(0.024, 0.04, 0.024), edge)
-	_part(device, Vector3(0, -SCREEN.y * 0.5 - 0.02, 0.0), Vector3(0.05, 0.008, 0.004), _mat(Color(0.25, 0.26, 0.28), 0.0))
-	# the hand that holds it: thumb on the bezel, fingers behind, the forearm running down
+			# rounded, over-moulded corners: what it lands on when it is dropped
+			_round(device, mid + Vector3(sx * (bw * 0.5 - 0.015), sy * (bh * 0.5 - 0.015), 0), 0.019, 0.019, 0.022, bumper, deep)
+		_round(device, mid + Vector3(sx * bw * 0.5, 0.0, 0), 0.008, 0.008, bh - 0.09, bumper, flat)   # grip rails
+	_part(device, Vector3(0, 0, -0.0025), Vector3(SCREEN.x + 0.012, SCREEN.y + 0.012, 0.003), gloss)   # the glass runs past the screen
+	_part(device, Vector3(0, 0, -0.001), Vector3(SCREEN.x, SCREEN.y, 0.004), glass)
+	# above the screen: earpiece, camera, and the scanner window on the top edge
+	_part(device, Vector3(0, SCREEN.y * 0.5 + 0.016, -0.001), Vector3(0.034, 0.004, 0.003), gloss)
+	_round(device, Vector3(0.036, SCREEN.y * 0.5 + 0.016, -0.002), 0.004, 0.004, 0.004, gloss, deep)
+	_part(device, Vector3(0, bh * 0.5 - 0.003, -0.011), Vector3(0.07, 0.008, 0.014), _mat(Color(0.1, 0.03, 0.03), 0.8))
+	_part(device, Vector3(-0.07, SCREEN.y * 0.5 + 0.016, -0.001), Vector3(0.004, 0.004, 0.003), _mat(Color(0.1, 0.5, 0.2), 0.0)).material_override.set_shader_parameter("glow", 0.5)
+	# below it: one thin line of the maker's orange, and a lanyard bar
+	_part(device, Vector3(0, -SCREEN.y * 0.5 - 0.02, -0.001), Vector3(0.05, 0.003, 0.003), accent)
+	_part(device, Vector3(0, -bh * 0.5 - 0.006, -0.012), Vector3(0.03, 0.006, 0.006), metal)
+	# side keys
+	_part(device, Vector3(-bw * 0.5 - 0.008, 0.07, -0.011), Vector3(0.004, 0.04, 0.008), metal)
+	_part(device, Vector3(-bw * 0.5 - 0.008, 0.02, -0.011), Vector3(0.004, 0.022, 0.008), metal)
+	# the hand that holds it: palm flat behind, the forearm running down and out, and the
+	# thumb wrapped round the edge on to the bezel
 	var arm := _arm(1.0)
 	remove_child(arm)
 	device.add_child(arm)
-	arm.position = Vector3(SCREEN.x * 0.5 + 0.022, -SCREEN.y * 0.5 + 0.035, -0.046)
-	arm.rotation = Vector3(1.3, 0.0, 0.42)
-	_pose(arm, "grip", 0.0)
-	var glove := _mat(Color(0.5, 0.42, 0.36), 0.0)
-	_part(device, Vector3(SCREEN.x * 0.5 + 0.012, -SCREEN.y * 0.5 + 0.045, 0.008), Vector3(0.03, 0.07, 0.022), glove)
+	arm.transform = Transform3D(Basis(Vector3(-0.95, -0.31, 0), Vector3(0, 0, -1), Vector3(0.31, -0.95, 0)).orthonormalized(),
+		Vector3(SCREEN.x * 0.5 - 0.022, -SCREEN.y * 0.5 + 0.075, -0.04))
+	_pose(arm, "open", 0.0)
+	((arm.get_meta("thumb") as Array)[0] as Node3D).visible = false
+	var glove := _mat(Color(0.5, 0.42, 0.35), 0.0, Color(0.2, 0.21, 0.24))
+	var up := Vector3(-0.2, 0.98, 0).normalized()
+	var t1 := Node3D.new()
+	t1.transform = Transform3D(Basis(Vector3(0, 0, 1).cross(-up), Vector3(0, 0, 1), -up).orthonormalized(),
+		Vector3(bw * 0.5 - 0.004, -SCREEN.y * 0.5 + 0.012, 0.009))
+	device.add_child(t1)
+	_cap(t1, 0.0125, 0.04, glove)
+	var t2 := Node3D.new()
+	t2.position = Vector3(0, 0, -0.04)
+	t2.rotation = Vector3(-0.12, 0.3, 0)
+	t1.add_child(t2)
+	_cap(t2, 0.0112, 0.03, glove)
+	_blob(device, Vector3(bw * 0.5 + 0.006, -SCREEN.y * 0.5 + 0.0, -0.006), Vector3(0.04, 0.06, 0.036), glove)   # the ball of the thumb
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(0.7, 0.85, 1.0)
 	glow.light_energy = 0.25
@@ -79,6 +129,72 @@ func _build_device() -> void:
 	glow.position = Vector3(0, 0, 0.1)
 	device.add_child(glow)
 	device.visible = false
+
+
+func _build_torch() -> void:
+	_rig = Node3D.new()
+	get_parent().add_child(_rig)
+	var arm := _arm(-1.0)
+	remove_child(arm)
+	_rig.add_child(arm)
+	# the forearm comes up from the lower left and across; the wrist turns the fist so the
+	# torch looks where you look
+	var fore := Vector3(0.86, 0.22, -0.46).normalized()
+	arm.transform = Transform3D(Basis.looking_at(fore, Vector3.UP), Vector3.ZERO)
+	var want: Vector3 = arm.basis.inverse() * Vector3(0, 0, -1)
+	var h: Node3D = arm.get_meta("hand")
+	h.rotation = Vector3(0, atan2(want.z, -want.x), -asin(clampf(want.y, -1.0, 1.0)))
+	_pose(arm, "torch", 0.0)
+	var body := _mat(Color(0.075, 0.08, 0.09), 0.5)
+	var ring := _mat(Color(0.3, 0.31, 0.33), 0.7)
+	var side := Basis(Vector3.FORWARD, PI * 0.5)     # a cylinder lying across the palm
+	var c := Vector3(0, -0.03, -0.05 - WR)
+	_round(h, c + Vector3(-0.01, 0, 0), 0.0145, 0.0145, 0.15, body, side)
+	_round(h, c + Vector3(0.068, 0, 0), 0.016, 0.0145, 0.014, ring, side)      # tail cap
+	_round(h, c + Vector3(-0.1, 0, 0), 0.0145, 0.022, 0.034, body, side)       # the head flares
+	_round(h, c + Vector3(-0.123, 0, 0), 0.0225, 0.0225, 0.012, ring, side)    # bezel
+	var lens := StandardMaterial3D.new()
+	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens.albedo_color = Color(0.86, 0.93, 1.0)
+	var disc := _round(h, c + Vector3(-0.1295, 0, 0), 0.019, 0.019, 0.002, lens, side)
+	disc.mesh.material = lens
+	_lens = disc
+	_rig.position = TORCH_AT
+	_lens_at = TORCH_AT + _rig.basis * (arm.transform * (h.transform * disc.position))
+	_rig.visible = false
+
+
+func preview_torch() -> void:
+	_rig.visible = true
+
+
+func _process(delta: float) -> void:
+	if game == null:
+		return
+	var cam: Camera3D = get_parent()
+	var pl: CharacterBody3D = game.player
+	# the hands lag a little behind the eye when it turns, and settle
+	var b := cam.global_transform.basis.orthonormalized()
+	var e := (_last.inverse() * b).get_euler()
+	_last = b
+	_sway = (_sway + Vector2(e.y, -e.x) * 0.5).limit_length(0.045)
+	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-8.0 * delta))
+	var speed := clampf(Vector2(pl.velocity.x, pl.velocity.z).length() / 4.2, 0.0, 1.0)
+	var stride: float = pl._bob
+	var bob := Vector3(cos(stride) * 0.007, -absf(sin(stride)) * 0.011, 0.0) * speed
+	bob.y += sin(Time.get_ticks_msec() * 0.0016) * 0.0025
+	position = Vector3(_sway.x, _sway.y, 0.0) * 0.5
+	var on: bool = pl.torch.visible and cam.current and not _two and not game.terminal.is_open and not game.cctv.is_open
+	_tk = move_toward(_tk, 1.0 if on else 0.0, delta * 4.5)
+	_rig.visible = _tk > 0.0 and cam.current
+	var k := 1.0 - pow(1.0 - _tk, 3.0)
+	var off := Vector3(_sway.x, _sway.y, 0.0) + bob
+	_rig.position = TORCH_AT + off + Vector3(-0.05, -0.3, 0.04) * (1.0 - k)
+	_rig.rotation = Vector3(-_sway.y * 1.5 + (1.0 - k) * 0.5, _sway.x * 1.5, bob.x * 2.0)
+	# the beam leaves the lens, so it bobs and lags with the hand: a little, never enough to swim
+	pl.torch.position = _lens_at + off
+	pl.torch.rotation = Vector3(-_sway.y * 0.8 + bob.y * 0.6, _sway.x * 0.8 + bob.x * 0.5, 0.0)
+	(_lens as MeshInstance3D).visible = pl.torch.visible
 
 
 ## Hold the handheld `k` of the way up (0 put away, 1 raised), leaving `edge` of the
@@ -91,7 +207,7 @@ func hold_device(k: float, edge: float) -> void:
 	var vp := cam.get_viewport().get_visible_rect().size
 	var half_h := DEV_D * tan(deg_to_rad(cam.fov * 0.5))
 	var half_w := half_h * vp.x / maxf(vp.y, 1.0)
-	var x := half_w * (1.0 - 2.0 * edge) - SCREEN.x * 0.5
+	var x := half_w * (1.0 - 2.0 * edge) - SCREEN.x * 0.5 - 0.014
 	device.position = Vector3(x + 0.03 * (1.0 - k), 0.012 - (half_h * 2.0 + 0.1) * (1.0 - k), -DEV_D)
 	device.rotation = Vector3(0, 0, -0.012 + (1.0 - k) * 0.14)
 
@@ -101,15 +217,18 @@ func screen_top() -> Array[Vector3]:
 	return [device.to_global(Vector3(-SCREEN.x * 0.5, SCREEN.y * 0.5, 0)), device.to_global(Vector3(SCREEN.x * 0.5, SCREEN.y * 0.5, 0))]
 
 
-func _mat(c: Color, metal: float) -> ShaderMaterial:
+func _mat(c: Color, metal: float, top := Color(-1, 0, 0)) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/hand.gdshader")
 	m.set_shader_parameter("colour", c)
+	if top.r >= 0.0:
+		m.set_shader_parameter("colour2", top)
+		m.set_shader_parameter("split", 1.0)
 	m.set_shader_parameter("rough", 0.8 - metal * 0.6)
 	return m
 
 
-func _part(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> void:
+func _part(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	var mi := MeshInstance3D.new()
@@ -119,42 +238,54 @@ func _part(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> void:
 	mi.layers = 0xFFFFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	return mi
 
 
 ## A forearm in a grey fleece and a work glove, pointing away from the eye. The sleeve
-## tapers to the wrist, the glove has a padded back and a leather palm, and every finger
-## is three joints that curl: see _pose().
+## tapers to a knitted cuff; the hand hangs off a wrist that bends, and every finger is
+## three rounded joints that curl: see _pose().
+const WR := 0.04      # the wrist, this far back from where the arm is held
+
+
 func _arm(side: float) -> Node3D:
 	var n := Node3D.new()
-	var sleeve := _mat(Color(0.2, 0.22, 0.25), 0.0)
-	var cuff := _mat(Color(0.85, 0.32, 0.06), 0.0)
-	var leather := _mat(Color(0.5, 0.42, 0.36), 0.0)
-	var back := _mat(Color(0.13, 0.14, 0.16), 0.0)
-	var pad := _mat(Color(0.3, 0.31, 0.33), 0.0)
+	var sleeve := _mat(Color(0.22, 0.24, 0.28), 0.0)
+	var knit := _mat(Color(0.14, 0.15, 0.17), 0.0)
+	var cuff := _mat(Color(0.4, 0.3, 0.1), 0.0)
+	var glove := _mat(Color(0.5, 0.42, 0.35), 0.0, Color(0.2, 0.21, 0.24))
+	var leather := _mat(Color(0.47, 0.4, 0.34), 0.0)
+	var pad := _mat(Color(0.33, 0.34, 0.36), 0.0)
 	var along := Basis(Vector3.RIGHT, PI * 0.5)   # a cylinder lying down the arm
-	_round(n, Vector3(0, 0, 0.31), 0.033, 0.047, 0.46, sleeve, along)
-	_round(n, Vector3(0, 0, 0.21), 0.041, 0.043, 0.012, back, along)       # a fold in the sleeve
-	_round(n, Vector3(0, 0, 0.075), 0.039, 0.042, 0.04, cuff, along)
-	_round(n, Vector3(0, 0, 0.047), 0.036, 0.039, 0.022, back, along)      # the glove's wrist strap
-	_part(n, Vector3(0, 0.012, 0.047), Vector3(0.03, 0.03, 0.018), pad)   # and its tab
-	# the hand: leather underneath, fabric and a knuckle guard on top
-	_part(n, Vector3(0, -0.006, -0.012), Vector3(0.086, 0.024, 0.098), leather)
-	_part(n, Vector3(0, 0.009, -0.01), Vector3(0.084, 0.012, 0.094), back)
-	_part(n, Vector3(0, 0.017, -0.05), Vector3(0.078, 0.008, 0.018), pad)
+	_round(n, Vector3(0, 0, 0.33), 0.036, 0.05, 0.46, sleeve, along)
+	_round(n, Vector3(0, 0, 0.26), 0.044, 0.046, 0.014, knit, along)       # folds in the sleeve
+	_round(n, Vector3(0, 0, 0.17), 0.0405, 0.042, 0.012, knit, along)
+	_round(n, Vector3(0, 0, 0.088), 0.034, 0.038, 0.03, knit, along)       # the knitted cuff
+	_round(n, Vector3(0, 0, 0.106), 0.0385, 0.0395, 0.008, cuff, along)    # one hi-vis stitch line
+	# the hand, on its wrist
+	var h := Node3D.new()
+	h.position = Vector3(0, 0, WR)
+	n.add_child(h)
+	var o := Vector3(0, 0, -WR)
+	var wrist := _round(h, o + Vector3(0, 0, 0.052), 0.03, 0.033, 0.05, _mat(Color(0.2, 0.21, 0.24), 0.0), along)
+	wrist.scale = Vector3(1.0, 1.0, 0.78)                                   # a wrist is wider than deep
+	_round(h, o + Vector3(0, 0, 0.05), 0.0335, 0.0345, 0.016, pad, along).scale = Vector3(1.0, 1.0, 0.8)
+	_blob(h, o + Vector3(0, 0.0, -0.012), Vector3(0.092, 0.04, 0.112), glove)
+	_blob(h, o + Vector3(-side * 0.03, -0.008, 0.012), Vector3(0.044, 0.034, 0.06), leather)   # the heel of the thumb
+	_blob(h, o + Vector3(0, 0.014, -0.012), Vector3(0.06, 0.012, 0.05), pad)                 # a padded back
 	var joints: Array = []
 	for i in 4:
-		var x := side * (0.0315 - i * 0.021)      # index first, on the thumb side
+		var x := -side * (0.0315 - i * 0.021)     # index first, on the thumb side: the inside
 		var lens: Array = [[0.04, 0.045, 0.038, 0.03][i], [0.026, 0.03, 0.027, 0.02][i], [0.02, 0.022, 0.02, 0.017][i]]
-		var at: Node3D = n
+		var at: Node3D = h
 		var chain: Array = []
-		var where := Vector3(x, 0.0, -0.06)
+		var where := o + Vector3(x, 0.0, -0.058 + absf(float(i) - 1.2) * 0.004)
+		_blob(h, where + Vector3(0, 0.008, 0.002), Vector3(0.02, 0.016, 0.022), pad)   # a knuckle
 		for k in 3:
 			var j := Node3D.new()
 			j.position = where
 			at.add_child(j)
-			var w := 0.019 - k * 0.0015
-			_part(j, Vector3(0, -0.003, -float(lens[k]) * 0.5), Vector3(w, w, float(lens[k]) + 0.004), leather)
-			_part(j, Vector3(0, 0.006, -float(lens[k]) * 0.5), Vector3(w, 0.006, float(lens[k]) * 0.7), back)
+			var rad := 0.0102 - k * 0.0009 - (0.0008 if i == 3 else 0.0)
+			_cap(j, rad, float(lens[k]), glove)
 			chain.append(j)
 			at = j
 			where = Vector3(0, 0, -float(lens[k]))
@@ -162,31 +293,32 @@ func _arm(side: float) -> Node3D:
 	# the thumb comes off the side of the palm and points forward and in
 	var thumb: Array = []
 	var tj := Node3D.new()
-	tj.position = Vector3(side * 0.046, -0.004, 0.012)
-	tj.rotation = Vector3(0, -side * 0.55, side * 0.5)
-	n.add_child(tj)
-	_part(tj, Vector3(0, 0, -0.02), Vector3(0.024, 0.022, 0.044), leather)
+	tj.position = o + Vector3(-side * 0.044, -0.006, 0.006)
+	tj.rotation = Vector3(0, side * 0.55, -side * 0.5)
+	h.add_child(tj)
+	_cap(tj, 0.0125, 0.04, glove)
 	thumb.append(tj)
 	var tj2 := Node3D.new()
 	tj2.position = Vector3(0, 0, -0.04)
 	tj.add_child(tj2)
-	_part(tj2, Vector3(0, 0, -0.014), Vector3(0.021, 0.019, 0.032), leather)
+	_cap(tj2, 0.011, 0.03, glove)
 	thumb.append(tj2)
 	n.set_meta("fingers", joints)
 	n.set_meta("thumb", thumb)
 	n.set_meta("side", side)
+	n.set_meta("hand", h)
 	n.position = Vector3(side * REST.x, REST.y, REST.z)
 	add_child(n)
 	_pose(n, "relaxed", 0.0)
 	return n
 
 
-func _round(parent: Node3D, pos: Vector3, r_near: float, r_far: float, length: float, m: Material, turn: Basis) -> void:
+func _round(parent: Node3D, pos: Vector3, r_near: float, r_far: float, length: float, m: Material, turn: Basis) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = r_far
 	mesh.bottom_radius = r_near
 	mesh.height = length
-	mesh.radial_segments = 10
+	mesh.radial_segments = 12
 	mesh.rings = 1
 	var mi := MeshInstance3D.new()
 	mesh.material = m
@@ -195,32 +327,92 @@ func _round(parent: Node3D, pos: Vector3, r_near: float, r_far: float, length: f
 	mi.layers = 0xFFFFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	return mi
+
+
+## A rounded lump: a sphere squashed to `size`.
+func _blob(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
+	if not _meshes.has("blob"):
+		var sp := SphereMesh.new()
+		sp.radius = 0.5
+		sp.height = 1.0
+		sp.radial_segments = 12
+		sp.rings = 6
+		_meshes["blob"] = sp
+	var mi := MeshInstance3D.new()
+	mi.mesh = _meshes["blob"]
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = size
+	mi.layers = 0xFFFFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## One joint of a finger: a capsule lying from the joint forwards. The mesh itself is
+## turned (not the node), so its "up" is still the back of the finger for the shader.
+func _cap(parent: Node3D, rad: float, length: float, m: Material) -> void:
+	var key := "cap%.4f_%.3f" % [rad, length]
+	if not _meshes.has(key):
+		var c := CapsuleMesh.new()
+		c.radius = rad
+		c.height = length + rad * 2.0
+		c.radial_segments = 8
+		c.rings = 2
+		var arr: Array = c.get_mesh_arrays()
+		var turn := Basis(Vector3.RIGHT, PI * 0.5)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		for q in vs.size():
+			vs[q] = turn * vs[q] + Vector3(0, 0, -length * 0.5)
+			ns[q] = turn * ns[q]
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		arr[Mesh.ARRAY_TANGENT] = null
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		_meshes[key] = am
+	var mi := MeshInstance3D.new()
+	mi.mesh = _meshes[key]
+	mi.material_override = m
+	mi.layers = 0xFFFFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 ## Curl the fingers of one hand: relaxed, open (flat, to lift or push), point (one finger
-## out, to press), grip (closed round something).
+## out, to press), grip (closed round something). The fingers follow one another by a
+## beat, little finger last, which is what makes a hand look alive.
 func _pose(arm: Node3D, pose: String, secs := 0.18) -> void:
 	var curls: Array = {
 		"relaxed": [0.3, 0.38, 0.45, 0.52], "open": [0.06, 0.05, 0.07, 0.1],
 		"point": [0.04, 1.15, 1.2, 1.25], "grip": [0.85, 0.95, 1.0, 1.05], "pinch": [0.6, 0.35, 0.3, 0.3],
+		"torch": [0.9, 1.0, 1.05, 1.1],
 	}[pose]
-	var thumb_in: float = {"relaxed": 0.25, "open": 0.05, "point": 0.7, "grip": 0.75, "pinch": 0.6}[pose]
+	var thumb_in: float = {"relaxed": 0.25, "open": 0.05, "point": 0.7, "grip": 0.75, "pinch": 0.6, "torch": 0.9}[pose]
 	var fingers: Array = arm.get_meta("fingers")
-	var t: Tween = create_tween().set_parallel(true) if secs > 0.0 and is_inside_tree() else null
+	var t: Tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT) if secs > 0.0 and is_inside_tree() else null
 	for i in 4:
 		for k in 3:
 			var j: Node3D = fingers[i][k]
 			var want: float = -float(curls[i]) * float([0.75, 1.0, 0.7][k])
 			if t:
-				t.tween_property(j, "rotation:x", want, secs)
+				t.tween_property(j, "rotation:x", want, secs).set_delay(i * secs * 0.14)
 			else:
 				j.rotation.x = want
 	var tip: Node3D = (arm.get_meta("thumb") as Array)[1]
 	var side: float = arm.get_meta("side")
 	if t:
-		t.tween_property(tip, "rotation:y", -side * thumb_in, secs)
+		t.tween_property(tip, "rotation:y", side * thumb_in, secs)
 	else:
-		tip.rotation.y = -side * thumb_in
+		tip.rotation.y = side * thumb_in
+
+
+## Bend one wrist: x nods the hand down (negative) or back (positive), y swings it.
+func _wrist(arm: Node3D, bend: Vector3, secs := 0.2) -> void:
+	var h: Node3D = arm.get_meta("hand")
+	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(h, "rotation", bend, secs)
 
 
 func wants(id: String) -> bool:
@@ -235,12 +427,12 @@ func _hold_item(id: String) -> void:
 	mesh.size = _items[id][0]
 	_item.mesh = mesh
 	_item.material_override = _items[id][1]
-	_item.position = Vector3(0, 0.03, -0.12 - mesh.size.z * 0.3)
+	_item.position = Vector3(0, -0.026, -0.1 - WR - mesh.size.z * 0.3)
 	_item.visible = true
 
 
 func _move(arm: Node3D, to: Vector3, secs: float, tilt := Vector3.ZERO) -> Tween:
-	var t := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var t := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if secs > 0.25 else Tween.EASE_IN_OUT)
 	t.tween_property(arm, "position", to, secs)
 	t.tween_property(arm, "rotation", tilt, secs)
 	return t
@@ -252,6 +444,7 @@ func act(id: String, at: Vector3) -> void:
 	var pl: CharacterBody3D = game.player
 	busy = true
 	hold = true
+	_two = kind in ["lift", "climb", "swap"]
 	if game.handheld.raised:
 		game.handheld.toggle()   # it goes back on the belt: this takes both hands
 	visible = true
@@ -286,6 +479,9 @@ func act(id: String, at: Vector3) -> void:
 			reach = Vector3(0.2, 0.12, -0.46)
 			tilt = Vector3(0.7, 0.1, 0.0)
 	_move(_right, reach, 0.42, tilt)
+	_wrist(_right, {"press": Vector3(-0.15, 0, 0), "take": Vector3(-0.35, 0, 0), "pull": Vector3(-0.2, 0, 0), "lift": Vector3(0.2, 0, 0)}.get(kind, Vector3.ZERO), 0.4)
+	if _two:
+		_wrist(_left, Vector3(0.2, 0, 0) if kind == "lift" else Vector3.ZERO, 0.4)
 	if kind in ["lift", "climb", "swap"]:
 		_move(_left, reach * side + Vector3(0, 0, 0.04), 0.46, tilt * Vector3(1, -1, 1))
 	await get_tree().create_timer(0.45).timeout
@@ -303,11 +499,15 @@ func act(id: String, at: Vector3) -> void:
 		_move(_right, reach + Vector3(0.16, 0.05, 0.1), 0.5, tilt)
 		_move(_left, reach * side + Vector3(0.16, 0.05, 0.14), 0.5, tilt * Vector3(1, -1, 1))
 		await get_tree().create_timer(0.8).timeout
-	game.story.on_use(id)
+	if kind != "take":
+		game.story.on_use(id)
 	match kind:
 		"press":
+			_wrist(_right, Vector3(0.12, 0, 0), 0.08)
 			await _move(_right, reach + Vector3(0, 0.01, -0.09), 0.09, tilt).finished
-			await _move(_right, reach, 0.14, tilt).finished
+			await get_tree().create_timer(0.07).timeout
+			_wrist(_right, Vector3.ZERO, 0.2)
+			await _move(_right, reach + Vector3(0, 0, 0.02), 0.18, tilt).finished
 		"plug":
 			await _move(_right, reach + Vector3(0, 0, -0.12), 0.16, tilt).finished
 			_item.reparent(self)
@@ -315,8 +515,15 @@ func act(id: String, at: Vector3) -> void:
 		"pull":
 			await _move(_right, reach + Vector3(0, -0.14, 0.12), 0.3, tilt + Vector3(-0.3, 0, 0)).finished
 		"take":
+			# it comes away in the hand: the thing itself is gone from where it lay, and is
+			# lifted to the eye before anything is read
+			if game.kit.props.has(id):
+				(game.kit.props[id] as Node3D).visible = false
 			_hold_item("slab" if id == "handheld" else "paper")
-			await _move(_right, Vector3(0.1, -0.2, -0.36), 0.3, Vector3(0.5, 0.25, 0.0)).finished
+			_wrist(_right, Vector3(0.25, 0.1, 0.0), 0.35)
+			await _move(_right, Vector3(0.07, -0.17, -0.34), 0.38, Vector3(0.75, 0.3, 0.0)).finished
+			await get_tree().create_timer(0.12).timeout
+			game.story.on_use(id)
 		"drop":
 			await _move(_right, reach + Vector3(0, -0.1, -0.05), 0.2, tilt).finished
 			_hold_item("")
@@ -336,12 +543,15 @@ func act(id: String, at: Vector3) -> void:
 			_move(_left, reach * side + Vector3(0, -0.2, 0.1), 0.35, tilt * Vector3(1, -1, 1))
 			await _move(_right, reach + Vector3(0, 0.08, -0.05), 0.35, tilt).finished
 	pl.lean_to(0.0, 0.35)
+	_wrist(_right, Vector3.ZERO, 0.25)
+	_wrist(_left, Vector3.ZERO, 0.25)
 	_pose(_right, "relaxed", 0.25)
 	_pose(_left, "relaxed", 0.25)
 	_move(_left, REST * side, 0.3)
 	await _move(_right, REST, 0.3).finished
-	if _item.get_parent() != _right:
-		_item.reparent(_right)
+	if _item.get_parent() == self:
+		_item.reparent(_right.get_meta("hand"))
 	_hold_item("")
 	visible = false
+	_two = false
 	busy = false

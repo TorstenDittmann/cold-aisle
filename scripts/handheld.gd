@@ -16,7 +16,8 @@ var unread := {}        # page index -> true
 
 var _panel: Panel
 var _head: Label
-var _tabs: Label
+var _chrome: Control
+var _font: Font
 var _body: RichTextLabel
 var _plan: Control
 var _rise := 0.0
@@ -24,30 +25,47 @@ var _rise := 0.0
 
 func build(g: Node, mono: Font, mono_light: Font) -> void:
 	game = g
+	_font = mono
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel = Panel.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.035, 0.04, 0.046, 0.97)
-	sb.border_color = Color(0.2, 0.21, 0.23)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
+	sb.bg_color = Color(0.03, 0.036, 0.044, 0.985)
+	sb.set_corner_radius_all(5)
 	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.size = Vector2(W, H)
+	_panel.clip_contents = true
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_panel)
 
+	# the backlight: an LCD is never one flat black, it is brighter towards the middle
+	var lit := TextureRect.new()
+	var grad := GradientTexture2D.new()
+	grad.gradient = Gradient.new()
+	grad.gradient.set_color(0, Color(0.3, 0.42, 0.55, 0.11))
+	grad.gradient.set_color(1, Color(0.3, 0.42, 0.55, 0.0))
+	grad.fill = GradientTexture2D.FILL_RADIAL
+	grad.fill_from = Vector2(0.5, 0.42)
+	grad.fill_to = Vector2(1.1, 1.0)
+	grad.width = 64
+	grad.height = 96
+	lit.texture = grad
+	lit.stretch_mode = TextureRect.STRETCH_SCALE
+	lit.size = Vector2(W, H)
+	lit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(lit)
+
+	_chrome = Control.new()
+	_chrome.size = Vector2(W, H)
+	_chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chrome.draw.connect(_draw_chrome)
+	_panel.add_child(_chrome)
+
 	_head = Label.new()
 	_head.add_theme_font_override("font", mono)
-	_head.add_theme_font_size_override("font_size", 22)
-	_head.position = Vector2(24, 18)
+	_head.add_theme_font_size_override("font_size", 21)
+	_head.position = Vector2(20, 34)
 	_panel.add_child(_head)
-	_tabs = Label.new()
-	_tabs.add_theme_font_override("font", mono)
-	_tabs.add_theme_font_size_override("font_size", 12)
-	_tabs.add_theme_color_override("font_color", Color(0.5, 0.53, 0.57))
-	_tabs.position = Vector2(24, 52)
-	_panel.add_child(_tabs)
 
 	_body = RichTextLabel.new()
 	_body.bbcode_enabled = true
@@ -57,14 +75,14 @@ func build(g: Node, mono: Font, mono_light: Font) -> void:
 	_body.add_theme_font_size_override("normal_font_size", 14)
 	_body.add_theme_font_size_override("bold_font_size", 14)
 	_body.add_theme_color_override("default_color", Color(0.86, 0.88, 0.9))
-	_body.position = Vector2(24, 84)
-	_body.size = Vector2(W - 48, H - 130)
+	_body.position = Vector2(20, 112)
+	_body.size = Vector2(W - 40, H - 164)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_body)
 
 	_plan = Control.new()
-	_plan.position = Vector2(24, 96)
-	_plan.size = Vector2(W - 48, 330)
+	_plan.position = Vector2(20, 122)
+	_plan.size = Vector2(W - 40, 330)
 	_plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plan.draw.connect(_draw_plan)
 	_panel.add_child(_plan)
@@ -74,9 +92,55 @@ func build(g: Node, mono: Font, mono_light: Font) -> void:
 	foot.add_theme_font_size_override("font_size", 11)
 	foot.add_theme_color_override("font_color", Color(0.4, 0.42, 0.46))
 	foot.text = "TAB or R  next page   ·   Q  put away"
-	foot.position = Vector2(24, H - 34)
+	foot.position = Vector2(20, H - 44)
 	_panel.add_child(foot)
+
+	# glass: a soft band of the room caught across the screen, and a darker lower edge
+	var glare := Polygon2D.new()
+	glare.polygon = PackedVector2Array([Vector2(W * 0.52, 0), Vector2(W, 0), Vector2(W, H * 0.34), Vector2(W * 0.2, H)
+		, Vector2(0, H), Vector2(0, H * 0.78)])
+	glare.color = Color(0.75, 0.86, 1.0, 0.022)
+	_panel.add_child(glare)
 	visible = false
+
+
+## The furniture of a real device: status bar, tabs with the current one underlined, a
+## rule under them and the bar you swipe home from.
+func _draw_chrome() -> void:
+	var c := _chrome
+	var dim := Color(0.5, 0.53, 0.57)
+	var ink := Color(0.86, 0.88, 0.9)
+	var amber := Color(1.0, 0.7, 0.28)
+	c.draw_rect(Rect2(0, 0, W, 24), Color(0.0, 0.0, 0.0, 0.35))
+	c.draw_string(_font, Vector2(20, 17), game.clock_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)
+	# signal: there is none under the floor
+	var below: bool = game.player.global_position.y < -0.5
+	var bars := 0 if below else (2 if game.story.act >= 4 else 3)
+	for i in 4:
+		var hgt := 3.0 + i * 2.5
+		c.draw_rect(Rect2(W - 150 + i * 5, 18 - hgt, 3, hgt), ink if i < bars else Color(0.3, 0.32, 0.35))
+	c.draw_string(_font, Vector2(W - 126, 17), "NO SIGNAL" if below else "HALDEN-OPS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, amber if below else dim)
+	# battery: it was not charged for you, and the night is long
+	var charge := clampf(0.46 - game.story.act * 0.05, 0.08, 1.0)
+	c.draw_rect(Rect2(W - 44, 8, 22, 10), dim, false, 1.0)
+	c.draw_rect(Rect2(W - 22, 11, 2, 4), dim)
+	c.draw_rect(Rect2(W - 42, 10, 18.0 * charge, 6), amber if charge < 0.25 else ink)
+	# tabs
+	var tw := (W - 40.0) / PAGES.size()
+	for i in PAGES.size():
+		var x := 20.0 + i * tw
+		var on := i == page
+		var name: String = ["TICKETS", "PLAN", "DOORS", "MSGS", "NOTES"][i]
+		c.draw_string(_font, Vector2(x, 88), name, HORIZONTAL_ALIGNMENT_CENTER, tw, 11, ink if on else dim)
+		if on:
+			c.draw_rect(Rect2(x + 8, 95, tw - 16, 2), amber)
+		if unread.has(i):
+			c.draw_circle(Vector2(x + tw - 9, 78), 3.0, amber)
+	c.draw_rect(Rect2(0, 97, W, 1), Color(0.2, 0.22, 0.25))
+	c.draw_rect(Rect2(20, 70, W - 40, 1), Color(0.13, 0.14, 0.16))
+	c.draw_string(_font, Vector2(W - 150, 54), "BADGE 0417", HORIZONTAL_ALIGNMENT_RIGHT, 130, 11, dim)
+	# home bar
+	c.draw_rect(Rect2(W * 0.5 - 46, H - 13, 92, 4), Color(0.36, 0.38, 0.42))
 
 
 func toggle() -> void:
@@ -128,17 +192,14 @@ func _process(delta: float) -> void:
 	_panel.rotation = (tr - tl).angle()
 	_panel.position = tl
 	_panel.modulate.a = clampf(ease_v * 4.0 - 2.4, 0.0, 1.0)
-	_head.text = "%s   %s" % [game.clock_text(), PAGES[page]]
+	_head.text = PAGES[page]
+	_chrome.queue_redraw()
 	if page == 1:
 		_plan.queue_redraw()
 
 
 func refresh() -> void:
 	var st: Node = game.story
-	var tabs := ""
-	for i in PAGES.size():
-		tabs += ("[%s]" if i == page else " %s ") % PAGES[i].substr(0, 4) + ("*" if unread.has(i) else " ")
-	_tabs.text = tabs
 	_plan.visible = page == 1
 	var t := ""
 	match page:
@@ -148,9 +209,9 @@ func refresh() -> void:
 			for i in range(st.tickets.size() - 1, -1, -1):
 				var tk: Dictionary = st.tickets[i]
 				if tk["open"]:
-					t += "[b]#%s  OPEN[/b]\n[b]%s[/b]\n%s\n\n" % [tk["id"], tk["title"], tk["body"]]
+					t += "[color=%s]● OPEN[/color]  [color=%s]#%s[/color]\n[b]%s[/b]\n%s\n\n" % [AMBER, DIM, tk["id"], tk["title"], tk["body"]]
 				else:
-					t += "[color=%s]#%s  closed   %s[/color]\n\n" % [DIM, tk["id"], tk["title"]]
+					t += "[color=%s]✓ closed  #%s   %s[/color]\n\n" % [DIM, tk["id"], tk["title"]]
 		1:
 			t = "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n[color=%s]HALDEN DC-3 · GROUND FLOOR\nZone A rows A to N · Zone B rows A to N[/color]" % DIM
 		2:
@@ -185,7 +246,7 @@ func refresh() -> void:
 			if st.notes.is_empty():
 				t = "[color=%s]Nothing noted yet.[/color]" % DIM
 			for id: String in st.notes:
-				t += st.NOTES[id] + "\n\n"
+				t += str(st.NOTES.get(id, st.READS.get(id, ""))) + "\n\n"
 	_body.text = t
 
 
@@ -211,7 +272,7 @@ func _draw_plan() -> void:
 		_plan.draw_string(font, rr.position + Vector2(3, 11), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, line)
 	for id: String in kit.doors:
 		var d: Node3D = kit.doors[id]
-		_plan.draw_rect(Rect2(off + Vector2(d.position.x, d.position.z) * s - Vector2(3, 2), Vector2(6, 4)), Color(0.035, 0.04, 0.046), true)
+		_plan.draw_rect(Rect2(off + Vector2(d.position.x, d.position.z) * s - Vector2(3, 2), Vector2(6, 4)), Color(0.04, 0.05, 0.06), true)
 	var p: Vector3 = game.player.global_position
 	if p.y > -10.0:
 		var blink := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008)
