@@ -44,7 +44,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = rough;
 	SPECULAR = 0.15;
-	AO = 0.4;
+	AO = 0.7;
 	EMISSION = c * glow;
 }
 

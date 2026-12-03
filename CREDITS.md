@@ -63,7 +63,7 @@ handheld's `tone` and `chime`, and the two pieces of score, `swell` and `chord`.
 
 ## Models
 
-The props in `models/` (extinguishers, the desk chair, the pallet truck, pumps, crates, carts,
+The props in `models/` (your own arms and gloves, extinguishers, the desk chair, the pallet truck, pumps, crates, carts,
 lockers, the vending machine and the rest) were generated for this game with
 [Meshy](https://www.meshy.ai) from the prompts in `tools/models.txt`, then reduced for the web
 build. How they were made is in `tools/build_models.md`.

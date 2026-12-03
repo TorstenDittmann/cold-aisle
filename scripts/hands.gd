@@ -27,7 +27,7 @@ var _meshes := {}
 
 ## The torch is a real thing too: held low in the left fist, lens out of the little-finger
 ## side, the way a guard carries one. The beam comes from its lens and follows the hand.
-const TORCH_AT := Vector3(-0.25, -0.185, -0.42)
+const TORCH_AT := Vector3(-0.25, -0.175, -0.42)
 var _rig: Node3D
 var _lens: Node3D
 var _lens_at := Vector3.ZERO
@@ -108,7 +108,7 @@ func _build_device() -> void:
 	arm.transform = Transform3D(Basis(Vector3(-0.95, -0.31, 0), Vector3(0, 0, -1), Vector3(0.31, -0.95, 0)).orthonormalized(),
 		Vector3(SCREEN.x * 0.5 - 0.022, -SCREEN.y * 0.5 + 0.075, -0.04))
 	_pose(arm, "open", 0.0)
-	var glove := _mat(Color(0.46, 0.37, 0.28), 0.0, Color(0.38, 0.31, 0.24))
+	var glove := _mat(Color(0.6, 0.47, 0.29), 0.0)
 	var up := Vector3(-0.2, 0.98, 0).normalized()
 	var t1 := Node3D.new()
 	t1.transform = Transform3D(Basis(Vector3(0, 0, 1).cross(-up), Vector3(0, 0, 1), -up).orthonormalized(),
@@ -147,7 +147,7 @@ func _build_torch() -> void:
 	var body := _mat(Color(0.075, 0.08, 0.09), 0.5)
 	var ring := _mat(Color(0.3, 0.31, 0.33), 0.7)
 	var side := Basis(Vector3.FORWARD, PI * 0.5)     # a cylinder lying across the palm
-	var c := Vector3(0, -0.03, -0.05 - WR)
+	var c := Vector3(0, -0.012, -0.085 - WR)
 	_round(h, c + Vector3(-0.01, 0, 0), 0.0145, 0.0145, 0.15, body, side)
 	_round(h, c + Vector3(0.068, 0, 0), 0.016, 0.0145, 0.014, ring, side)      # tail cap
 	_round(h, c + Vector3(-0.1, 0, 0), 0.0145, 0.022, 0.034, body, side)       # the head flares
@@ -245,13 +245,13 @@ func _part(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInst
 ## closed); _pose() changes between them. They are all right hands: the left is mirrored.
 ## Each entry: how to turn the model so fingers point away, palm down, thumb inside; how
 ## far in front of the grip point its foremost tip reaches, so the wrist sits at the same
-## place in every pose; and a size trim.
+## place in every pose; a size trim; and whether the model came out as a left hand.
 const WR := 0.04      # the wrist, this far back from where the arm is held
 const HAND_FIX := {
-	"open": [Vector3(0, 0, 0), -0.15, 1.0],
-	"relaxed": [Vector3(0, 0, 0), -0.13, 1.0],
-	"point": [Vector3(0, 0, 0), -0.15, 1.0],
-	"fist": [Vector3(0, 0, 0), -0.075, 1.0],
+	"open": [Vector3(0, 180, 90), -0.15, 1.0, false],
+	"relaxed": [Vector3(0, 180, 0), -0.13, 1.0, true],
+	"point": [Vector3(0, -90, 0), -0.15, 1.0, true],
+	"fist": [Vector3(90, -90, 0), -0.075, 1.0, false],
 }
 const SLEEVE_W := 0.1   # every model is sized so its sleeve is this wide at the elbow end
 
@@ -263,6 +263,8 @@ func _hand_shape(pose: String) -> MeshInstance3D:
 		var fix: Array = HAND_FIX[pose]
 		var e: Vector3 = fix[0]
 		var turn := Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z)))
+		if fix[3]:
+			turn = Basis.from_scale(Vector3(-1, 1, 1)) * turn
 		# measure it once turned: the far end is the elbow, and the sleeve there sets the size
 		var lo := Vector3.INF
 		var hi := -Vector3.INF
@@ -291,7 +293,8 @@ func _hand_shape(pose: String) -> MeshInstance3D:
 		var from: BaseMaterial3D = src.mesh.surface_get_material(0)
 		m.set_shader_parameter("tex", from.albedo_texture)
 		m.set_shader_parameter("use_tex", 1.0)
-		m.set_shader_parameter("colour", Color(0.62, 0.62, 0.62))
+		m.set_shader_parameter("colour", Color(1.25, 1.2, 1.15))
+		m.set_shader_parameter("glow", 0.07)
 		_meshes[pose] = [src.mesh, Transform3D(turn.scaled(Vector3.ONE * k), at), m]
 	var got: Array = _meshes[pose]
 	var mi := MeshInstance3D.new()
@@ -307,6 +310,7 @@ func _arm(side: float) -> Node3D:
 	var n := Node3D.new()
 	var skin := Node3D.new()
 	skin.scale = Vector3(side, 1, 1)
+	skin.position = Vector3(0, 0.025, -0.045)     # a sculpted arm is longer than it looks: bring the hand up into view
 	n.add_child(skin)
 	var shapes := {}
 	for pose: String in HAND_FIX:
