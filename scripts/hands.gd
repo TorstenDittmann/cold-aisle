@@ -109,7 +109,7 @@ func _build_device() -> void:
 		Vector3(SCREEN.x * 0.5 - 0.022, -SCREEN.y * 0.5 + 0.075, -0.04))
 	_pose(arm, "open", 0.0)
 	((arm.get_meta("thumb") as Array)[0] as Node3D).visible = false
-	var glove := _mat(Color(0.5, 0.42, 0.35), 0.0, Color(0.2, 0.21, 0.24))
+	var glove := _mat(Color(0.46, 0.37, 0.28), 0.0, Color(0.38, 0.31, 0.24))
 	var up := Vector3(-0.2, 0.98, 0).normalized()
 	var t1 := Node3D.new()
 	t1.transform = Transform3D(Basis(Vector3(0, 0, 1).cross(-up), Vector3(0, 0, 1), -up).orthonormalized(),
@@ -252,39 +252,43 @@ func _arm(side: float) -> Node3D:
 	var sleeve := _mat(Color(0.22, 0.24, 0.28), 0.0)
 	var knit := _mat(Color(0.14, 0.15, 0.17), 0.0)
 	var cuff := _mat(Color(0.4, 0.3, 0.1), 0.0)
-	var glove := _mat(Color(0.5, 0.42, 0.35), 0.0, Color(0.2, 0.21, 0.24))
-	var leather := _mat(Color(0.47, 0.4, 0.34), 0.0)
-	var pad := _mat(Color(0.33, 0.34, 0.36), 0.0)
+	var glove := _mat(Color(0.46, 0.37, 0.28), 0.0, Color(0.38, 0.31, 0.24))    # pale palm, weathered back
+	var leather := _mat(Color(0.34, 0.28, 0.22), 0.0)
 	var along := Basis(Vector3.RIGHT, PI * 0.5)   # a cylinder lying down the arm
 	_round(n, Vector3(0, 0, 0.33), 0.036, 0.05, 0.46, sleeve, along)
 	_round(n, Vector3(0, 0, 0.26), 0.044, 0.046, 0.014, knit, along)       # folds in the sleeve
 	_round(n, Vector3(0, 0, 0.17), 0.0405, 0.042, 0.012, knit, along)
 	_round(n, Vector3(0, 0, 0.088), 0.034, 0.038, 0.03, knit, along)       # the knitted cuff
 	_round(n, Vector3(0, 0, 0.106), 0.0385, 0.0395, 0.008, cuff, along)    # one hi-vis stitch line
-	# the hand, on its wrist
+	# the hand, on its wrist: one soft leather work glove, all of a piece
 	var h := Node3D.new()
 	h.position = Vector3(0, 0, WR)
 	n.add_child(h)
 	var o := Vector3(0, 0, -WR)
-	var wrist := _round(h, o + Vector3(0, 0, 0.052), 0.03, 0.033, 0.05, _mat(Color(0.2, 0.21, 0.24), 0.0), along)
-	wrist.scale = Vector3(1.0, 1.0, 0.78)                                   # a wrist is wider than deep
-	_round(h, o + Vector3(0, 0, 0.05), 0.0335, 0.0345, 0.016, pad, along).scale = Vector3(1.0, 1.0, 0.8)
-	_blob(h, o + Vector3(0, 0.0, -0.012), Vector3(0.092, 0.04, 0.112), glove)
-	_blob(h, o + Vector3(-side * 0.03, -0.008, 0.012), Vector3(0.044, 0.034, 0.06), leather)   # the heel of the thumb
-	_blob(h, o + Vector3(0, 0.014, -0.012), Vector3(0.06, 0.012, 0.05), pad)                 # a padded back
+	# the glove's cuff runs back over the wrist and flares a little, as a rigger's glove does
+	_round(h, o + Vector3(0, -0.002, 0.058), 0.03, 0.037, 0.062, glove, along).scale = Vector3(1.0, 1.0, 0.76)
+	_round(h, o + Vector3(0, -0.002, 0.089), 0.0375, 0.0385, 0.006, leather, along).scale = Vector3(1.0, 1.0, 0.76)   # its hem
+	_blob(h, o + Vector3(0, -0.001, -0.008), Vector3(0.096, 0.04, 0.112), glove)                 # the palm
+	_blob(h, o + Vector3(0, 0.007, -0.004), Vector3(0.082, 0.032, 0.09), glove)                  # the back of the hand
+	_blob(h, o + Vector3(0, 0.005, -0.05), Vector3(0.094, 0.03, 0.036), glove)                   # the knuckles, one soft ridge
+	_blob(h, o + Vector3(side * 0.034, -0.004, 0.004), Vector3(0.034, 0.036, 0.08), glove)       # the edge of the hand
+	_blob(h, o + Vector3(-side * 0.03, -0.009, 0.012), Vector3(0.05, 0.04, 0.072), glove)        # the ball of the thumb
 	var joints: Array = []
 	for i in 4:
-		var x := -side * (0.0315 - i * 0.021)     # index first, on the thumb side: the inside
-		var lens: Array = [[0.04, 0.045, 0.038, 0.03][i], [0.026, 0.03, 0.027, 0.02][i], [0.02, 0.022, 0.02, 0.017][i]]
+		var x := -side * (0.0345 - i * 0.0228)    # index first, on the thumb side: the inside
+		var lens: Array = [[0.042, 0.047, 0.043, 0.033][i], [0.026, 0.03, 0.027, 0.02][i], [0.023, 0.025, 0.023, 0.02][i]]
 		var at: Node3D = h
 		var chain: Array = []
-		var where := o + Vector3(x, 0.0, -0.058 + absf(float(i) - 1.2) * 0.004)
-		_blob(h, where + Vector3(0, 0.008, 0.002), Vector3(0.02, 0.016, 0.022), pad)   # a knuckle
+		var where := o + Vector3(x, 0.0, -0.058 + absf(float(i) - 1.2) * 0.005)
+		if i < 3:
+			_blob(h, where + Vector3(side * 0.0114, -0.001, -0.004), Vector3(0.02, 0.022, 0.034), glove)   # the web to the next finger
 		for k in 3:
 			var j := Node3D.new()
 			j.position = where
 			at.add_child(j)
-			var rad := 0.0102 - k * 0.0009 - (0.0008 if i == 3 else 0.0)
+			if k == 0:
+				j.rotation.y = side * (float(i) - 1.4) * 0.05    # fingers fan from the palm; they are never parallel
+			var rad := 0.0122 - k * 0.0008 - (0.0012 if i == 3 else 0.0)
 			_cap(j, rad, float(lens[k]), glove)
 			chain.append(j)
 			at = j
@@ -293,15 +297,15 @@ func _arm(side: float) -> Node3D:
 	# the thumb comes off the side of the palm and points forward and in
 	var thumb: Array = []
 	var tj := Node3D.new()
-	tj.position = o + Vector3(-side * 0.044, -0.006, 0.006)
-	tj.rotation = Vector3(0, side * 0.55, -side * 0.5)
+	tj.position = o + Vector3(-side * 0.042, -0.008, 0.008)
+	tj.rotation = Vector3(0, side * 0.5, -side * 0.5)
 	h.add_child(tj)
-	_cap(tj, 0.0125, 0.04, glove)
+	_cap(tj, 0.0145, 0.033, glove)
 	thumb.append(tj)
 	var tj2 := Node3D.new()
-	tj2.position = Vector3(0, 0, -0.04)
+	tj2.position = Vector3(0, 0, -0.033)
 	tj.add_child(tj2)
-	_cap(tj2, 0.011, 0.03, glove)
+	_cap(tj2, 0.013, 0.026, glove)
 	thumb.append(tj2)
 	n.set_meta("fingers", joints)
 	n.set_meta("thumb", thumb)
