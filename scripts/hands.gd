@@ -108,7 +108,6 @@ func _build_device() -> void:
 	arm.transform = Transform3D(Basis(Vector3(-0.95, -0.31, 0), Vector3(0, 0, -1), Vector3(0.31, -0.95, 0)).orthonormalized(),
 		Vector3(SCREEN.x * 0.5 - 0.022, -SCREEN.y * 0.5 + 0.075, -0.04))
 	_pose(arm, "open", 0.0)
-	((arm.get_meta("thumb") as Array)[0] as Node3D).visible = false
 	var glove := _mat(Color(0.46, 0.37, 0.28), 0.0, Color(0.38, 0.31, 0.24))
 	var up := Vector3(-0.2, 0.98, 0).normalized()
 	var t1 := Node3D.new()
@@ -139,7 +138,7 @@ func _build_torch() -> void:
 	_rig.add_child(arm)
 	# the forearm comes up from the lower left and across; the wrist turns the fist so the
 	# torch looks where you look
-	var fore := Vector3(0.86, 0.22, -0.46).normalized()
+	var fore := Vector3(0.96, 0.18, -0.22).normalized()
 	arm.transform = Transform3D(Basis.looking_at(fore, Vector3.UP), Vector3.ZERO)
 	var want: Vector3 = arm.basis.inverse() * Vector3(0, 0, -1)
 	var h: Node3D = arm.get_meta("hand")
@@ -241,74 +240,85 @@ func _part(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInst
 	return mi
 
 
-## A forearm in a grey fleece and a work glove, pointing away from the eye. The sleeve
-## tapers to a knitted cuff; the hand hangs off a wrist that bends, and every finger is
-## three rounded joints that curl: see _pose().
+## A forearm in a fleece sleeve and a leather work glove, pointing away from the eye.
+## The hands are sculpted models, one for each thing a hand does (open, relaxed, pointing,
+## closed); _pose() changes between them. They are all right hands: the left is mirrored.
+## Each entry: how to turn the model so fingers point away, palm down, thumb inside; how
+## far in front of the grip point its foremost tip reaches, so the wrist sits at the same
+## place in every pose; and a size trim.
 const WR := 0.04      # the wrist, this far back from where the arm is held
+const HAND_FIX := {
+	"open": [Vector3(0, 0, 0), -0.15, 1.0],
+	"relaxed": [Vector3(0, 0, 0), -0.13, 1.0],
+	"point": [Vector3(0, 0, 0), -0.15, 1.0],
+	"fist": [Vector3(0, 0, 0), -0.075, 1.0],
+}
+const SLEEVE_W := 0.1   # every model is sized so its sleeve is this wide at the elbow end
+
+
+func _hand_shape(pose: String) -> MeshInstance3D:
+	if not _meshes.has(pose):
+		var scene: PackedScene = load("res://models/hand_%s.glb" % pose)
+		var src: MeshInstance3D = scene.instantiate().find_children("*", "MeshInstance3D", true, false)[0]
+		var fix: Array = HAND_FIX[pose]
+		var e: Vector3 = fix[0]
+		var turn := Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z)))
+		# measure it once turned: the far end is the elbow, and the sleeve there sets the size
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		var pts: PackedVector3Array = src.mesh.get_faces()
+		for q in range(0, pts.size(), 3):
+			var v := turn * pts[q]
+			lo = lo.min(v)
+			hi = hi.max(v)
+		var cut := hi.z - (hi.z - lo.z) * 0.12
+		var x0 := INF
+		var x1 := -INF
+		var y0 := INF
+		var y1 := -INF
+		for q in range(0, pts.size(), 3):
+			var v := turn * pts[q]
+			if v.z > cut:
+				x0 = minf(x0, v.x)
+				x1 = maxf(x1, v.x)
+				y0 = minf(y0, v.y)
+				y1 = maxf(y1, v.y)
+		var k: float = SLEEVE_W / maxf(x1 - x0, 0.001) * float(fix[2])
+		# the middle of the sleeve runs down the z axis, and the fingertips start at a known place
+		var at := Vector3(-(x0 + x1) * 0.5, -(y0 + y1) * 0.5, -lo.z) * k + Vector3(0, 0, float(fix[1]))
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/hand.gdshader")
+		var from: BaseMaterial3D = src.mesh.surface_get_material(0)
+		m.set_shader_parameter("tex", from.albedo_texture)
+		m.set_shader_parameter("use_tex", 1.0)
+		m.set_shader_parameter("colour", Color(0.62, 0.62, 0.62))
+		_meshes[pose] = [src.mesh, Transform3D(turn.scaled(Vector3.ONE * k), at), m]
+	var got: Array = _meshes[pose]
+	var mi := MeshInstance3D.new()
+	mi.mesh = got[0]
+	mi.transform = got[1]
+	mi.material_override = got[2]
+	mi.layers = 0xFFFFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 func _arm(side: float) -> Node3D:
 	var n := Node3D.new()
-	var sleeve := _mat(Color(0.22, 0.24, 0.28), 0.0)
-	var knit := _mat(Color(0.14, 0.15, 0.17), 0.0)
-	var cuff := _mat(Color(0.4, 0.3, 0.1), 0.0)
-	var glove := _mat(Color(0.46, 0.37, 0.28), 0.0, Color(0.38, 0.31, 0.24))    # pale palm, weathered back
-	var leather := _mat(Color(0.34, 0.28, 0.22), 0.0)
-	var along := Basis(Vector3.RIGHT, PI * 0.5)   # a cylinder lying down the arm
-	_round(n, Vector3(0, 0, 0.33), 0.036, 0.05, 0.46, sleeve, along)
-	_round(n, Vector3(0, 0, 0.26), 0.044, 0.046, 0.014, knit, along)       # folds in the sleeve
-	_round(n, Vector3(0, 0, 0.17), 0.0405, 0.042, 0.012, knit, along)
-	_round(n, Vector3(0, 0, 0.088), 0.034, 0.038, 0.03, knit, along)       # the knitted cuff
-	_round(n, Vector3(0, 0, 0.106), 0.0385, 0.0395, 0.008, cuff, along)    # one hi-vis stitch line
-	# the hand, on its wrist: one soft leather work glove, all of a piece
-	var h := Node3D.new()
+	var skin := Node3D.new()
+	skin.scale = Vector3(side, 1, 1)
+	n.add_child(skin)
+	var shapes := {}
+	for pose: String in HAND_FIX:
+		var mi := _hand_shape(pose)
+		mi.visible = false
+		skin.add_child(mi)
+		shapes[pose] = mi
+	var h := Node3D.new()            # where a held thing sits
 	h.position = Vector3(0, 0, WR)
 	n.add_child(h)
-	var o := Vector3(0, 0, -WR)
-	# the glove's cuff runs back over the wrist and flares a little, as a rigger's glove does
-	_round(h, o + Vector3(0, -0.002, 0.058), 0.03, 0.037, 0.062, glove, along).scale = Vector3(1.0, 1.0, 0.76)
-	_round(h, o + Vector3(0, -0.002, 0.089), 0.0375, 0.0385, 0.006, leather, along).scale = Vector3(1.0, 1.0, 0.76)   # its hem
-	_blob(h, o + Vector3(0, -0.001, -0.008), Vector3(0.096, 0.04, 0.112), glove)                 # the palm
-	_blob(h, o + Vector3(0, 0.007, -0.004), Vector3(0.082, 0.032, 0.09), glove)                  # the back of the hand
-	_blob(h, o + Vector3(0, 0.005, -0.05), Vector3(0.094, 0.03, 0.036), glove)                   # the knuckles, one soft ridge
-	_blob(h, o + Vector3(side * 0.034, -0.004, 0.004), Vector3(0.034, 0.036, 0.08), glove)       # the edge of the hand
-	_blob(h, o + Vector3(-side * 0.03, -0.009, 0.012), Vector3(0.05, 0.04, 0.072), glove)        # the ball of the thumb
-	var joints: Array = []
-	for i in 4:
-		var x := -side * (0.0345 - i * 0.0228)    # index first, on the thumb side: the inside
-		var lens: Array = [[0.042, 0.047, 0.043, 0.033][i], [0.026, 0.03, 0.027, 0.02][i], [0.023, 0.025, 0.023, 0.02][i]]
-		var at: Node3D = h
-		var chain: Array = []
-		var where := o + Vector3(x, 0.0, -0.058 + absf(float(i) - 1.2) * 0.005)
-		if i < 3:
-			_blob(h, where + Vector3(side * 0.0114, -0.001, -0.004), Vector3(0.02, 0.022, 0.034), glove)   # the web to the next finger
-		for k in 3:
-			var j := Node3D.new()
-			j.position = where
-			at.add_child(j)
-			if k == 0:
-				j.rotation.y = side * (float(i) - 1.4) * 0.05    # fingers fan from the palm; they are never parallel
-			var rad := 0.0122 - k * 0.0008 - (0.0012 if i == 3 else 0.0)
-			_cap(j, rad, float(lens[k]), glove)
-			chain.append(j)
-			at = j
-			where = Vector3(0, 0, -float(lens[k]))
-		joints.append(chain)
-	# the thumb comes off the side of the palm and points forward and in
-	var thumb: Array = []
-	var tj := Node3D.new()
-	tj.position = o + Vector3(-side * 0.042, -0.008, 0.008)
-	tj.rotation = Vector3(0, side * 0.5, -side * 0.5)
-	h.add_child(tj)
-	_cap(tj, 0.0145, 0.033, glove)
-	thumb.append(tj)
-	var tj2 := Node3D.new()
-	tj2.position = Vector3(0, 0, -0.033)
-	tj.add_child(tj2)
-	_cap(tj2, 0.013, 0.026, glove)
-	thumb.append(tj2)
-	n.set_meta("fingers", joints)
-	n.set_meta("thumb", thumb)
+	n.set_meta("shapes", shapes)
+	n.set_meta("skin", skin)
 	n.set_meta("side", side)
 	n.set_meta("hand", h)
 	n.position = Vector3(side * REST.x, REST.y, REST.z)
@@ -385,38 +395,25 @@ func _cap(parent: Node3D, rad: float, length: float, m: Material) -> void:
 	parent.add_child(mi)
 
 
-## Curl the fingers of one hand: relaxed, open (flat, to lift or push), point (one finger
-## out, to press), grip (closed round something). The fingers follow one another by a
-## beat, little finger last, which is what makes a hand look alive.
+## Change what a hand is doing: relaxed, open (flat, to lift or push), point (one finger
+## out, to press), grip (closed round something). The change lands part-way through the
+## move, when the hand is travelling fastest and the eye does not catch it.
 func _pose(arm: Node3D, pose: String, secs := 0.18) -> void:
-	var curls: Array = {
-		"relaxed": [0.3, 0.38, 0.45, 0.52], "open": [0.06, 0.05, 0.07, 0.1],
-		"point": [0.04, 1.15, 1.2, 1.25], "grip": [0.85, 0.95, 1.0, 1.05], "pinch": [0.6, 0.35, 0.3, 0.3],
-		"torch": [0.9, 1.0, 1.05, 1.1],
-	}[pose]
-	var thumb_in: float = {"relaxed": 0.25, "open": 0.05, "point": 0.7, "grip": 0.75, "pinch": 0.6, "torch": 0.9}[pose]
-	var fingers: Array = arm.get_meta("fingers")
-	var t: Tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT) if secs > 0.0 and is_inside_tree() else null
-	for i in 4:
-		for k in 3:
-			var j: Node3D = fingers[i][k]
-			var want: float = -float(curls[i]) * float([0.75, 1.0, 0.7][k])
-			if t:
-				t.tween_property(j, "rotation:x", want, secs).set_delay(i * secs * 0.14)
-			else:
-				j.rotation.x = want
-	var tip: Node3D = (arm.get_meta("thumb") as Array)[1]
-	var side: float = arm.get_meta("side")
-	if t:
-		t.tween_property(tip, "rotation:y", side * thumb_in, secs)
-	else:
-		tip.rotation.y = side * thumb_in
+	var which: String = {"relaxed": "relaxed", "open": "open", "point": "point", "grip": "fist", "pinch": "fist", "torch": "fist"}[pose]
+	arm.set_meta("pose", which)
+	if secs > 0.0 and is_inside_tree():
+		await get_tree().create_timer(secs * 0.45).timeout
+		if arm.get_meta("pose") != which:
+			return
+	var shapes: Dictionary = arm.get_meta("shapes")
+	for id: String in shapes:
+		(shapes[id] as Node3D).visible = id == which
 
 
-## Bend one wrist: x nods the hand down (negative) or back (positive), y swings it.
+## Roll the hand about its wrist: x nods it down (negative) or back (positive), y swings it.
 func _wrist(arm: Node3D, bend: Vector3, secs := 0.2) -> void:
-	var h: Node3D = arm.get_meta("hand")
-	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(h, "rotation", bend, secs)
+	var skin: Node3D = arm.get_meta("skin")
+	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(skin, "rotation", bend * 0.6, secs)
 
 
 func wants(id: String) -> bool:

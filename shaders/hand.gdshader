@@ -10,6 +10,8 @@ uniform vec3 colour2 : source_color = vec3(0.3);
 uniform float split = 0.0;
 uniform float rough = 0.8;
 uniform float glow = 0.04;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float use_tex = 0.0;
 
 varying float up;
 varying vec3 at;
@@ -31,6 +33,9 @@ void vertex() {
 
 void fragment() {
 	vec3 c = mix(colour, colour2, smoothstep(0.1, 0.4, up) * split);
+	if (use_tex > 0.5) {
+		c = texture(tex, UV).rgb * colour;
+	}
 	// surfaces turning away from the eye darken, which is what gives a finger its roundness
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	c *= mix(0.62, 1.0, pow(facing, 0.8));
