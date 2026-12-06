@@ -28,7 +28,7 @@ var _meshes := {}
 
 ## The torch is a real thing too: held low in the left fist, lens out of the little-finger
 ## side, the way a guard carries one. The beam comes from its lens and follows the hand.
-const TORCH_AT := Vector3(-0.25, -0.175, -0.42)
+const TORCH_AT := Vector3(-0.2, -0.185, -0.58)    # where the lens is held
 var _rig: Node3D
 var _lens: Node3D
 var _lens_at := Vector3.ZERO
@@ -135,33 +135,49 @@ func _build_device() -> void:
 func _build_torch() -> void:
 	_rig = Node3D.new()
 	get_parent().add_child(_rig)
-	var arm := _arm(-1.0)
-	remove_child(arm)
-	_rig.add_child(arm)
-	# the forearm comes up from the lower left and across; the wrist turns the fist so the
-	# torch looks where you look
-	var fore := Vector3(0.96, 0.18, -0.22).normalized()
-	arm.transform = Transform3D(Basis.looking_at(fore, Vector3.UP), Vector3.ZERO)
-	var want: Vector3 = arm.basis.inverse() * Vector3(0, 0, -1)
-	var h: Node3D = arm.get_meta("hand")
-	h.rotation = Vector3(0, atan2(want.z, -want.x), -asin(clampf(want.y, -1.0, 1.0)))
-	_pose(arm, "torch", 0.0)
-	var body := _mat(Color(0.075, 0.08, 0.09), 0.5)
-	var ring := _mat(Color(0.3, 0.31, 0.33), 0.7)
-	var side := Basis(Vector3.FORWARD, PI * 0.5)     # a cylinder lying across the palm
-	var c := Vector3(0, -0.012, -0.085 - WR)
-	_round(h, c + Vector3(-0.01, 0, 0), 0.0145, 0.0145, 0.15, body, side)
-	_round(h, c + Vector3(0.068, 0, 0), 0.016, 0.0145, 0.014, ring, side)      # tail cap
-	_round(h, c + Vector3(-0.1, 0, 0), 0.0145, 0.022, 0.034, body, side)       # the head flares
-	_round(h, c + Vector3(-0.123, 0, 0), 0.0225, 0.0225, 0.012, ring, side)    # bezel
+	# one sculpted piece: a left hand closed round the barrel, thumb along the top, the
+	# forearm running back and down to the left. It is sized by the torch's own head and
+	# hung from its lens, because the lens is where the light comes from.
+	var scene: PackedScene = load("res://models/hand_torch.glb")
+	var src: MeshInstance3D = scene.instantiate().find_children("*", "MeshInstance3D", true, false)[0]
+	var turn := Basis.from_euler(Vector3(0, deg_to_rad(-115.0), 0))
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	var pts: PackedVector3Array = src.mesh.get_faces()
+	for q in range(0, pts.size(), 3):
+		var v := turn * pts[q]
+		lo = lo.min(v)
+		hi = hi.max(v)
+	var cut := lo.z + (hi.z - lo.z) * 0.03
+	var a := Vector3.INF
+	var b := -Vector3.INF
+	for q in range(0, pts.size(), 3):
+		var v := turn * pts[q]
+		if v.z < cut:
+			a = a.min(v)
+			b = b.max(v)
+	var k := 0.039 / maxf(b.x - a.x, 0.001)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/hand.gdshader")
+	m.set_shader_parameter("tex", (src.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
+	m.set_shader_parameter("use_tex", 1.0)
+	m.set_shader_parameter("colour", Color(1.25, 1.2, 1.15))
+	m.set_shader_parameter("glow", 0.07)
+	var mi := MeshInstance3D.new()
+	mi.mesh = src.mesh
+	mi.material_override = m
+	mi.transform = Transform3D(turn.scaled(Vector3.ONE * k), -Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, lo.z) * k)
+	mi.layers = 0xFFFFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rig.add_child(mi)
 	var lens := StandardMaterial3D.new()
 	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lens.albedo_color = Color(0.86, 0.93, 1.0)
-	var disc := _round(h, c + Vector3(-0.1295, 0, 0), 0.019, 0.019, 0.002, lens, side)
+	var disc := _round(_rig, Vector3(0, 0, -0.001), 0.017, 0.017, 0.002, lens, Basis(Vector3.RIGHT, PI * 0.5))
 	disc.mesh.material = lens
 	_lens = disc
 	_rig.position = TORCH_AT
-	_lens_at = TORCH_AT + _rig.basis * (arm.transform * (h.transform * disc.position))
+	_lens_at = TORCH_AT
 	_rig.visible = false
 
 

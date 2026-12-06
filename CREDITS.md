@@ -41,6 +41,8 @@ are fan recordings slowed to a stop, `beep` and `deny` are slowed to a lower pit
 | `bed_deep` | [Fridge](https://bigsoundbank.com/fridge-s1157.html) | 1157 |
 | `hiss` | [Air leak](https://bigsoundbank.com/air-leak-s1486.html) | 1486 |
 | `deny` | [Buzzer 2](https://bigsoundbank.com/buzzer-2-s1584.html) | 1584 |
+| `heart` | [Heartbeat 3](https://bigsoundbank.com/detail-0770-heartbeat-3.html) | 770 |
+| `breath` | [Breathless man](https://bigsoundbank.com/detail-1103-breathless-man.html) | 1103 |
 | `door_close` | [Apartment door closing 1](https://bigsoundbank.com/apartment-door-closing-1-s1704.html) | 1704 |
 | `far0` | [Falling sheet steel bar 1](https://bigsoundbank.com/falling-sheet-steel-bar-1-s1771.html) | 1771 |
 | `far1` | [Falling sheet steel bar 4](https://bigsoundbank.com/falling-sheet-steel-bar-4-s1774.html) | 1774 |
