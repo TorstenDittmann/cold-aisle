@@ -297,6 +297,8 @@ RECIPES = {
     "powerdown": (powerdown, ("peak", -2.0), ["3061", "3598"]),
     "stall": (lambda: spin_down(steady(src("0125")), 2.6, 0.45, 0.1), ("peak", -4.0), ["0125"]),
     "thump": (lambda: fade(room(band(cut(src("1835"), 0.98, 0.4), 30.0, 2500.0), 1.2, 0.35, 2200.0, 5), 0.002, 0.3), ("peak", -1.5), ["1835"]),
+    "heart": (lambda: cut(band(src("0770"), 25.0, 500.0), 3.92, 0.56, 0.004, 0.12), ("peak", -4.0), ["0770"]),
+    "breath": (lambda: loop(band(src("1103"), 90.0), 9.8, 1.4), ("rms", -24.0), ["1103"]),
     "far0": (far("1771", 0.04, 0.6, 11), ("peak", -5.0), ["1771"]),
     "far1": (far("1774", 0.10, 1.0, 12), ("peak", -5.0), ["1774"]),
     "far2": (far("1776", 0.06, 0.9, 13), ("peak", -6.0), ["1776"]),
@@ -305,7 +307,7 @@ RECIPES = {
     "far5": (far("0401", 7.46, 0.3, 16), ("peak", -14.0), ["0401"]),
 }
 
-LOOPS = {"bed_hall_a", "bed_hall_b", "bed_plant", "bed_plenum", "bed_room", "bed_deep", "fan0", "fan1", "hum_wrong", "buzz", "hiss", "alarm", "static"}
+LOOPS = {"bed_hall_a", "bed_hall_b", "bed_plant", "bed_plenum", "bed_room", "bed_deep", "fan0", "fan1", "hum_wrong", "buzz", "hiss", "alarm", "static", "breath"}
 
 
 # ---------------------------------------------------------------- output and checks

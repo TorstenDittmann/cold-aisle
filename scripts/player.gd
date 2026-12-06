@@ -17,6 +17,8 @@ var sens := 1.0
 var target: Object = null    # the usable thing under the reticle, if any
 var jogging := false
 var crouching := false
+var stamina := 1.0            # a jog spends it; walking and standing give it back
+var winded := false          # spent: no jogging until some of it is back, and you can be heard breathing
 var torch_flicker := 0.0     # 0..1, set by the story near Cage 7 equipment
 var touch_move := Vector2.ZERO  # the on-screen stick
 var touch_jog := false
@@ -102,7 +104,7 @@ func use_target() -> void:
 	if target == null:
 		return
 	if target.has_meta("door"):
-		(target.get_meta("door") as Node).badge()
+		game.hands.swipe(target.get_meta("door"))
 	elif target.has_meta("use_id"):
 		var id := String(target.get_meta("use_id"))
 		if game.hands.busy:
@@ -133,6 +135,8 @@ func place(pos: Vector3, yaw: float) -> void:
 	global_position = pos
 	rotation.y = yaw
 	velocity = Vector3.ZERO
+	stamina = 1.0
+	winded = false
 	_pitch = 0.0
 	_lean = 0.0
 	if pos.y < -10.0:
@@ -149,8 +153,10 @@ func _physics_process(delta: float) -> void:
 	up.exclude = [get_rid()]
 	var low := not space.intersect_ray(up).is_empty()
 	crouching = low or ((Input.is_action_pressed("crouch") or touch_crouch) and not frozen)
-	jogging = (Input.is_action_pressed("jog") or touch_jog) and not crouching and not frozen
-	var speed := CROUCH_SPEED if crouching else (JOG_SPEED if jogging else WALK_SPEED)
+	if winded and stamina > 0.4:
+		winded = false
+	jogging = (Input.is_action_pressed("jog") or touch_jog) and not crouching and not frozen and not winded
+	var speed := CROUCH_SPEED if crouching else (lerpf(3.0, JOG_SPEED, clampf(stamina / 0.3, 0.0, 1.0)) if jogging else WALK_SPEED)
 
 	var input := Vector2.ZERO if frozen else Input.get_vector("move_left", "move_right", "move_forward", "move_back") + touch_move
 	var dir := (global_transform.basis * Vector3(input.x, 0.0, input.y))
@@ -203,6 +209,14 @@ func _physics_process(delta: float) -> void:
 		_stride = 0.0
 		game.footstep(jogging, crouching)
 	jogging = jogging and ground_speed > 2.4
+	if jogging:
+		stamina -= delta / 15.0
+	else:
+		stamina += delta / (10.0 if ground_speed > 0.5 else 6.5)
+	stamina = clampf(stamina, 0.0, 1.0)
+	if stamina <= 0.0:
+		winded = true
+	game.sound.effort = 1.0 - stamina
 
 	# what is under the reticle
 	var from := camera.global_position

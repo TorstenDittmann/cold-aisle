@@ -11,6 +11,7 @@ const KINDS := {
 	"console7": "press", "dock_shutter": "pull",
 	"handheld": "take", "desk_bin": "drop", "note1": "take", "note2": "take", "note3": "take",
 	"handover": "take", "ups_log": "take",
+	"job_ups": "press", "job_mmr": "plug", "job_plant": "pull",
 	"hatch_b": "lift", "hatch_mmr": "lift", "hatch_cage": "lift",
 	"hatch_m": "climb", "hatch_h_up": "climb", "hatch_c": "climb",
 }
@@ -56,6 +57,7 @@ func build(g: Node) -> void:
 		"cable": [Vector3(0.022, 0.022, 0.5), _mat(Color(0.85, 0.58, 0.04), 0.0)],
 		"paper": [Vector3(0.15, 0.004, 0.2), _mat(Color(0.72, 0.7, 0.62), 0.0)],
 		"slab": [Vector3(0.075, 0.012, 0.15), _mat(Color(0.05, 0.05, 0.06), 0.4)],
+		"card": [Vector3(0.056, 0.003, 0.088), _mat(Color(0.8, 0.8, 0.76), 0.2)],
 	}
 	visible = false
 	_build_device()
@@ -418,6 +420,31 @@ func _pose(arm: Node3D, pose: String, secs := 0.18) -> void:
 func _wrist(arm: Node3D, bend: Vector3, secs := 0.2) -> void:
 	var skin: Node3D = arm.get_meta("skin")
 	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(skin, "rotation", bend * 0.6, secs)
+
+
+## Badge a door: the card comes up in the right hand, touches the reader, and goes away.
+## It does not hold you still; a door you are walking at opens as you reach it.
+func swipe(door: Node) -> void:
+	if busy:
+		door.badge()
+		return
+	busy = true
+	visible = true
+	_right.position = REST + Vector3(-0.05, 0.2, 0.0)
+	_right.rotation = Vector3.ZERO
+	_left.position = REST * Vector3(-1, 1, 1)
+	_pose(_right, "grip", 0.0)
+	_hold_item("card")
+	var up := Vector3(0.5, 0.25, -0.35)
+	await _move(_right, Vector3(0.17, -0.15, -0.36), 0.2, up).finished
+	door.badge()
+	await _move(_right, Vector3(0.17, -0.13, -0.43), 0.09, up).finished
+	await get_tree().create_timer(0.14).timeout
+	await _move(_right, REST, 0.3).finished
+	_hold_item("")
+	_pose(_right, "relaxed", 0.0)
+	visible = false
+	busy = false
 
 
 func wants(id: String) -> bool:

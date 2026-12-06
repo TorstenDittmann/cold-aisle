@@ -803,6 +803,17 @@ func _build_small_rooms() -> void:
 		box(mmr, Vector3(11.0 + i * RACK_W, 2.42, -11.25), Vector3(0.05, 0.56, 0.05), yellow)
 	sign_text(mmr, "PANEL 7", Vector3(11.0 + 4 * RACK_W, 2.2, -10.82), Basis(), 0.0011)
 	usable("panel7", Vector3(11.0 + 4 * RACK_W, 1.2, -10.8), Vector3(0.6, 1.6, 0.3))
+	# a small job for whoever passes: a patch lead hanging out of its port
+	var lead := mat(Color(0.8, 0.55, 0.05), 0.5)
+	var loose := Node3D.new()
+	mmr.extra.add_child(loose)
+	_into_e = loose
+	prop(mmr, Vector3(11.0 + RACK_W + 0.1, 1.33, -10.8), Vector3(0.016, 0.34, 0.016), lead).rotation.z = 0.12
+	prop(mmr, Vector3(11.0 + RACK_W + 0.125, 1.15, -10.8), Vector3(0.03, 0.05, 0.022), mat(Color(0.75, 0.75, 0.72), 0.4))
+	_into_e = null
+	props["job_mmr_loose"] = loose
+	props["job_mmr_seated"] = prop(mmr, Vector3(11.0 + RACK_W + 0.1, 1.5, -10.81), Vector3(0.03, 0.05, 0.03), mat(Color(0.75, 0.75, 0.72), 0.4))
+	usable("job_mmr", Vector3(11.0 + RACK_W + 0.1, 1.35, -10.78), Vector3(0.5, 0.7, 0.25))
 	props["note2"] = prop(mmr, Vector3(11.0 + 5 * RACK_W, 1.45, -10.83), Vector3(0.16, 0.22, 0.01), mat(Color(0.7, 0.68, 0.6), 0.9))
 	usable("note2", Vector3(11.0 + 5 * RACK_W, 1.45, -10.8), Vector3(0.4, 0.5, 0.25))
 	prop(mmr, Vector3(17.93, 1.3, -9.0), Vector3(0.06, 0.3, 0.2), mat(Color(0.5, 0.42, 0.08), 0.6))
@@ -822,6 +833,11 @@ func _build_small_rooms() -> void:
 		model(ups, "ups_cabinet", Vector3(bx, 0, -11.5))
 		solid(Vector3(bx, 1.0, -11.5), Vector3(1.2, 2.0, 0.9))
 		pass
+	# a small job: battery cabinet 3 is showing amber
+	props["job_ups_amber"] = prop(ups, Vector3(21.8, 1.52, -11.03), Vector3(0.05, 0.05, 0.02), glow_mat(AMBER, 3.0))
+	props["job_ups_green"] = prop(ups, Vector3(21.8, 1.52, -11.03), Vector3(0.05, 0.05, 0.02), led)
+	prop(ups, Vector3(21.8, 1.42, -11.035), Vector3(0.07, 0.07, 0.02), mat(Color(0.12, 0.12, 0.13), 0.5))    # its acknowledge button
+	usable("job_ups", Vector3(21.8, 1.45, -11.0), Vector3(0.6, 0.7, 0.25))
 	model(ups, "breaker_panel", Vector3(25.94, 0.65, -9.0), -PI * 0.5, -1, true)
 	sign_text(ups, "PANEL B\nB1  B2  B3  B4  B5  B6", Vector3(25.86, 1.85, -9.0), Basis(Vector3.UP, -PI * 0.5), 0.0011)
 	props["breaker_led"] = prop(ups, Vector3(25.86, 1.35, -9.3), Vector3(0.02, 0.05, 0.05), glow_mat(AMBER, 3.0))
@@ -1744,6 +1760,10 @@ func _build_chillers() -> void:
 		model(r, "pump", Vector3(px, 0, pz + 0.1), PI * 0.5)
 		cyl(r, Vector3(px, 1.72, pz - 0.28), 0.085, 2.2, pipe)
 		model(r, "gate_valve", Vector3(px, 1.38, pz - 0.28), PI * 0.5)
+		if i == 1:
+			# a small job: this one weeps, and has left a dark patch on the floor
+			props["job_plant_wet"] = prop(r, Vector3(px + 0.5, 0.006, pz - 0.2), Vector3(0.7, 0.004, 0.5), mat(Color(0.02, 0.03, 0.035), 0.05, 0.4))
+			usable("job_plant", Vector3(px + 0.3, 1.38, pz - 0.28), Vector3(0.5, 0.6, 0.6))
 		cyl(r, Vector3(px + 0.1, 2.0, pz - 0.28), 0.085, 0.05, iron).rotation.z = PI * 0.5
 		cyl(r, Vector3(px + 0.13, 2.0, pz - 0.28), 0.07, 0.01, dial).rotation.z = PI * 0.5
 		solid(Vector3(px, 0.6, pz), Vector3(0.62, 1.2, 1.3))

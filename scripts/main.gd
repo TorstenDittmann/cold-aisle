@@ -938,6 +938,9 @@ func _shot(args: Dictionary) -> void:
 		figure.set_physics_process(false)
 		figure.visible = true
 		figure.position = Vector3(float(v2[0]), 0, float(v2[1]))
+	if args.has("swipe"):
+		await get_tree().create_timer(0.5).timeout
+		hands.swipe(kit.doors[args["swipe"]])
 	if args.has("use"):
 		await get_tree().create_timer(0.5).timeout
 		if args.has("hands"):

@@ -40,6 +40,16 @@ var log: Array = []          # {t, text, kind}: kind is real, pred, true, void o
 var tickets: Array = []      # {id, title, body, open}
 var messages: Array = []     # {who, text, t}
 var flags := {}
+## Small jobs nobody raised a real ticket for. They are yours if you pass them; the night
+## goes on without them. When two are done, the third turns out to be done already.
+const JOBS := {
+	"job_ups": ["Battery string 3, UPS room", "Amber lamp on battery cabinet 3. Acknowledge it at the cabinet.", "Acknowledge the battery alarm"],
+	"job_mmr": ["Loose patch lead, meet-me room", "Second rack from the door: a lead is hanging out of its port. Reseat it.", "Reseat the loose patch lead"],
+	"job_plant": ["Weeping valve, chiller plant", "The isolation valve on pump 2 is weeping. A quarter turn closes it.", "Close the weeping valve"],
+}
+var jobs: Array = []         # ids you closed yourself
+var job_ghost := ""          # the one that was closed for you
+var job_ghost_t := 0.0
 var ended := false
 var countdown := -1.0
 
@@ -100,6 +110,42 @@ func close_ticket(id: String) -> void:
 		if t["id"] == id:
 			t["open"] = false
 	game.handheld.mark(0)
+
+
+func _do_job(id: String) -> void:
+	jobs.append(id)
+	game.sound.play({"job_ups": "relay", "job_mmr": "click_m", "job_plant": "creak"}[id], -6.0)
+	_show_jobs()
+	game.handheld.mark(0)
+	game.toast("Small job closed", 4.0)
+	if jobs.size() == 2 and job_ghost == "":
+		# the last one is closed already, under your badge, a few minutes from now
+		for other: String in JOBS:
+			if not jobs.has(other):
+				job_ghost = other
+		job_ghost_t = game.clock + 9.0
+		_show_jobs()
+		_say_later(6.0, "All three of the small jobs show closed under 0417. Tidy. I had not got round to raising the third.")
+	_save_jobs()
+
+
+func _save_jobs() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return
+	cf.set_value("save", "jobs", jobs)
+	cf.set_value("save", "job_ghost", job_ghost)
+	cf.set_value("save", "job_ghost_t", job_ghost_t)
+	cf.save(SAVE_PATH)
+
+
+func _show_jobs() -> void:
+	var done := func(id: String) -> bool: return jobs.has(id) or job_ghost == id
+	(kit.props["job_ups_amber"] as Node3D).visible = not done.call("job_ups")
+	(kit.props["job_ups_green"] as Node3D).visible = done.call("job_ups")
+	(kit.props["job_mmr_loose"] as Node3D).visible = not done.call("job_mmr")
+	(kit.props["job_mmr_seated"] as Node3D).visible = done.call("job_mmr")
+	(kit.props["job_plant_wet"] as Node3D).visible = not done.call("job_plant")
 
 
 func add_note(id: String) -> void:
@@ -303,6 +349,8 @@ func _after_door(id: String, _predicted: bool) -> void:
 
 ## The words under the reticle. An empty string means there is nothing to do here.
 func prompt_for(id: String) -> String:
+	if JOBS.has(id):
+		return "" if (act < 2 or jobs.has(id) or job_ghost == id) else String(JOBS[id][2])
 	match id:
 		"handheld":
 			return "" if have_handheld else "Pick up the handheld and the spare drive"
@@ -363,6 +411,9 @@ func prompt_for(id: String) -> String:
 
 func on_use(id: String) -> void:
 	if ended or _busy or prompt_for(id) == "":
+		return
+	if JOBS.has(id):
+		_do_job(id)
 		return
 	match id:
 		"handheld":
@@ -496,6 +547,8 @@ func new_game() -> void:
 	defy = 0
 	caught_n = 0
 	notes.clear()
+	jobs.clear()
+	job_ghost = ""
 	begin_act(1, true)
 
 
@@ -516,6 +569,9 @@ func continue_game() -> void:
 	notes.clear()
 	for n: String in cf.get_value("save", "notes", []):
 		notes.append(n)
+	jobs = Array(cf.get_value("save", "jobs", []))
+	job_ghost = String(cf.get_value("save", "job_ghost", ""))
+	job_ghost_t = float(cf.get_value("save", "job_ghost_t", 0.0))
 	begin_act(int(cf.get_value("save", "act", 1)), true)
 
 
@@ -525,6 +581,9 @@ func _save() -> void:
 	cf.set_value("save", "defy", defy)
 	cf.set_value("save", "caught", caught_n)
 	cf.set_value("save", "notes", Array(notes))
+	cf.set_value("save", "jobs", jobs)
+	cf.set_value("save", "job_ghost", job_ghost)
+	cf.set_value("save", "job_ghost_t", job_ghost_t)
 	cf.save(SAVE_PATH)
 
 
@@ -599,6 +658,7 @@ func _world_for_act(n: int) -> void:
 	(kit.props["breaker_led"] as Node3D).visible = n <= 2
 	_beacon(n == 2 and flags.has("hot") and not flags.has("b_cleared"))
 	(kit.props["handheld"] as Node3D).visible = not have_handheld
+	_show_jobs()
 	(kit.props["note1"] as Node3D).visible = not notes.has("note1")
 	(kit.props["handover"] as Node3D).visible = not notes.has("handover")
 	(kit.props["ups_log"] as Node3D).visible = not notes.has("ups_log")

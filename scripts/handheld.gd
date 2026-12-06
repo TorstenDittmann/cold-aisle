@@ -211,7 +211,16 @@ func refresh() -> void:
 				if tk["open"]:
 					t += "[color=%s]● OPEN[/color]  [color=%s]#%s[/color]\n[b]%s[/b]\n%s\n\n" % [AMBER, DIM, tk["id"], tk["title"], tk["body"]]
 				else:
-					t += "[color=%s]✓ closed  #%s   %s[/color]\n\n" % [DIM, tk["id"], tk["title"]]
+					t += "[color=%s]✓ closed  #%s   %s[/color]\n" % [DIM, tk["id"], tk["title"]]
+			if st.act >= 2:
+				t += "\n[color=%s]WHEN YOU PASS[/color]\n" % DIM
+				for id: String in st.JOBS:
+					if st.jobs.has(id):
+						t += "[color=%s]✓ %s[/color]\n" % [DIM, st.JOBS[id][0]]
+					elif st.job_ghost == id:
+						t += "[color=%s]✓ %s   closed %s · 0417[/color]\n" % [AMBER, st.JOBS[id][0], game.clock_text(st.job_ghost_t)]
+					else:
+						t += "○ %s\n[color=%s]%s[/color]\n" % [st.JOBS[id][0], DIM, st.JOBS[id][1]]
 		1:
 			t = "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n[color=%s]HALDEN DC-3 · GROUND FLOOR\nZone A rows A to N · Zone B rows A to N[/color]" % DIM
 		2:

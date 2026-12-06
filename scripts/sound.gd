@@ -26,6 +26,12 @@ var _static: AudioStreamPlayer
 var _wrong: AudioStreamPlayer
 var _wrong_lv := 0.0
 var _pitch := 1.0
+var effort := 0.0     # how out of breath the player is, 0..1
+var fear := 0.0       # how near the thing in the hall is, 0..1
+var _breath: AudioStreamPlayer
+var _breath_lv := 0.0
+var _fear := 0.0
+var _beat := 0.0
 var _t := 0.0
 
 
@@ -43,6 +49,7 @@ func _ready() -> void:
 	_deep = _looper("bed_deep")
 	_static = _looper("static")
 	_wrong = _looper("hum_wrong")
+	_breath = _looper("breath")
 	for i in 10:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -112,6 +119,20 @@ func static_noise(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	# your own body: breath after a run, and a pulse that quickens when something is near
+	_breath_lv = move_toward(_breath_lv, clampf((effort - 0.4) / 0.6, 0.0, 1.0), delta * (0.45 if effort > 0.4 else 0.2))
+	if _breath_lv > 0.02:
+		if not _breath.playing:
+			_breath.play()
+		_breath.volume_db = -27.0 + 17.0 * _breath_lv
+		_breath.pitch_scale = 0.9 + 0.16 * _breath_lv
+	elif _breath.playing:
+		_breath.stop()
+	_fear = move_toward(_fear, maxf(fear, _breath_lv * 0.35), delta * (0.6 if fear > _fear else 0.15))
+	_beat -= delta
+	if _fear > 0.06 and _beat <= 0.0:
+		_beat = 60.0 / (62.0 + 68.0 * _fear)
+		play("heart", -21.0 + 15.0 * _fear, 0.95 + 0.1 * _fear)
 	# under the fans, the building itself: a low recorded tone in the big rooms, and now
 	# and then something metal moving a long way off
 	var big := _bed != "bed_room" and _bed != "" and not silenced

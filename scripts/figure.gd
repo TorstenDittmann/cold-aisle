@@ -126,6 +126,7 @@ func _route(t: Vector3) -> Vector3:
 func _physics_process(delta: float) -> void:
 	visible = active and game.room == "hall_b"
 	if not active:
+		game.sound.fear = 0.0
 		return
 	var pl: CharacterBody3D = game.player
 	var pp := pl.global_position
@@ -136,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	if here and _rest <= 0.0:
 		var same_lane := absf(pp.x - position.x) < 1.4 or (pp.z < 0.0 and position.z < 0.0) or (pp.z > Kit.AISLE_LEN and position.z > Kit.AISLE_LEN)
-		var heard: bool = pl.jogging and dist < 16.0 * k
+		var heard: bool = (pl.jogging and dist < 16.0 * k) or (pl.winded and dist < 7.0 * k)   # running, or out of breath
 		var seen: bool = pl.torch.visible and (dist < 6.0 or (same_lane and dist < 14.0 * k))
 		var close: bool = dist < (1.6 if pl.crouching else 2.7)
 		if heard or seen or close:
@@ -168,5 +169,7 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(step.x, step.z), 1.0 - exp(-6.0 * delta))
 	_sway += delta * speed * 2.2
 	rotation.z = sin(_sway) * 0.03
+	# your own pulse knows it is near before you do
+	game.sound.fear = (clampf(1.0 - dist / 15.0, 0.0, 1.0) * (1.0 if hunting > 0.0 else 0.6)) if here else 0.0
 	# the fans stall around it
 	game.sound.duck = clampf(1.0 - dist / 9.0, 0.0, 0.85) if here else 0.0
