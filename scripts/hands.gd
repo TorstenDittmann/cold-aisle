@@ -140,7 +140,9 @@ func _build_torch() -> void:
 	# hung from its lens, because the lens is where the light comes from.
 	var scene: PackedScene = load("res://models/hand_torch.glb")
 	var src: MeshInstance3D = scene.instantiate().find_children("*", "MeshInstance3D", true, false)[0]
-	var turn := Basis.from_euler(Vector3(0, deg_to_rad(-115.0), 0))
+	# the model came out as a right hand; mirrored it is a left one, and rolled so the back
+	# of the hand is up and the forearm comes from below and a little to the left
+	var turn := Basis(Vector3.BACK, deg_to_rad(-104.0)) * Basis.from_scale(Vector3(-1, 1, 1)) * Basis.from_euler(Vector3(0, deg_to_rad(-115.0), 0))
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
 	var pts: PackedVector3Array = src.mesh.get_faces()
@@ -157,6 +159,26 @@ func _build_torch() -> void:
 			a = a.min(v)
 			b = b.max(v)
 	var k := 0.039 / maxf(b.x - a.x, 0.001)
+	var lens_at := Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, lo.z)
+	# where the sleeve was cut, and which way the forearm runs: it is carried on from there
+	var far := 0.0
+	for q in range(0, pts.size(), 3):
+		far = maxf(far, (turn * pts[q]).distance_to(lens_at))
+	var elbow := Vector3.ZERO
+	var mid := Vector3.ZERO
+	var en := 0
+	var mn := 0
+	for q in range(0, pts.size(), 3):
+		var v := turn * pts[q]
+		var dd := v.distance_to(lens_at) / far
+		if dd > 0.9:
+			elbow += v
+			en += 1
+		elif dd > 0.6 and dd < 0.72:
+			mid += v
+			mn += 1
+	elbow = (elbow / maxf(en, 1) - lens_at) * k
+	mid = (mid / maxf(mn, 1) - lens_at) * k
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/hand.gdshader")
 	m.set_shader_parameter("tex", (src.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
@@ -166,10 +188,11 @@ func _build_torch() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = src.mesh
 	mi.material_override = m
-	mi.transform = Transform3D(turn.scaled(Vector3.ONE * k), -Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, lo.z) * k)
+	mi.transform = Transform3D(turn.scaled(Vector3.ONE * k), -lens_at * k)
 	mi.layers = 0xFFFFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rig.add_child(mi)
+	_sleeve_on(_rig, elbow, (elbow - mid).normalized(), 0.05)
 	var lens := StandardMaterial3D.new()
 	lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lens.albedo_color = Color(0.86, 0.93, 1.0)
@@ -179,6 +202,15 @@ func _build_torch() -> void:
 	_rig.position = TORCH_AT
 	_lens_at = TORCH_AT
 	_rig.visible = false
+
+
+## Carry a sleeve on past where its model was cut, back towards the shoulder, so that no
+## reach or turn can ever bring the end of an arm into view.
+func _sleeve_on(parent: Node3D, from: Vector3, along: Vector3, radius: float) -> void:
+	var cloth := _mat(Color(0.085, 0.088, 0.098), 0.0)
+	var up := Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT
+	var turn := Basis.looking_at(along, up) * Basis(Vector3.RIGHT, -PI * 0.5)     # the cylinder's length along the arm
+	_round(parent, from + along * 0.38, radius * 0.97, radius * 1.25, 0.86, cloth, turn)
 
 
 func preview_torch() -> void:
@@ -274,7 +306,7 @@ const HAND_FIX := {
 const SLEEVE_W := 0.1   # every model is sized so its sleeve is this wide at the elbow end
 
 
-func _hand_shape(pose: String) -> MeshInstance3D:
+func _hand_shape(pose: String) -> Node3D:
 	if not _meshes.has(pose):
 		var scene: PackedScene = load("res://models/hand_%s.glb" % pose)
 		var src: MeshInstance3D = scene.instantiate().find_children("*", "MeshInstance3D", true, false)[0]
@@ -313,7 +345,7 @@ func _hand_shape(pose: String) -> MeshInstance3D:
 		m.set_shader_parameter("use_tex", 1.0)
 		m.set_shader_parameter("colour", Color(1.25, 1.2, 1.15))
 		m.set_shader_parameter("glow", 0.07)
-		_meshes[pose] = [src.mesh, Transform3D(turn.scaled(Vector3.ONE * k), at), m]
+		_meshes[pose] = [src.mesh, Transform3D(turn.scaled(Vector3.ONE * k), at), m, (hi.z - lo.z) * k + float(fix[1])]
 	var got: Array = _meshes[pose]
 	var mi := MeshInstance3D.new()
 	mi.mesh = got[0]
@@ -321,7 +353,10 @@ func _hand_shape(pose: String) -> MeshInstance3D:
 	mi.material_override = got[2]
 	mi.layers = 0xFFFFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
+	var whole := Node3D.new()
+	whole.add_child(mi)
+	_sleeve_on(whole, Vector3(0, 0, float(got[3])), Vector3(0, -0.12, 1).normalized(), SLEEVE_W * 0.5)
+	return whole
 
 
 func _arm(side: float) -> Node3D:
@@ -438,24 +473,56 @@ func _wrist(arm: Node3D, bend: Vector3, secs := 0.2) -> void:
 	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(skin, "rotation", bend * 0.6, secs)
 
 
-## Badge a door: the card comes up in the right hand, touches the reader, and goes away.
-## It does not hold you still; a door you are walking at opens as you reach it.
+## Badge a door. You step up to the reader and the card goes into its slot: once started
+## it is carried through, and the door answers when the card is home.
 func swipe(door: Node) -> void:
 	if busy:
+		return
+	if door.is_open():
 		door.badge()
 		return
+	var pl: CharacterBody3D = game.player
+	var cam: Camera3D = get_parent()
 	busy = true
+	hold = true
+	if game.handheld.raised:
+		game.handheld.toggle()
+	var slot: Array = door.reader_slot(pl.global_position)
+	var at: Vector3 = slot[0]
+	var n: Vector3 = slot[1]
+	# square on to the reader, at arm's length
+	pl.walk_to = Vector3(at.x, pl.global_position.y, at.z) + n * 0.72
+	var waited := 0.0
+	while pl.walk_to != Vector3.INF and waited < 1.0:
+		await get_tree().physics_frame
+		waited += get_physics_process_delta_time()
+	pl.walk_to = Vector3.INF
+	pl.face(at + Vector3(0, 0.16, 0), 0.3)
 	visible = true
-	_right.position = REST + Vector3(-0.05, 0.2, 0.0)
+	_right.position = REST + Vector3(-0.1, 0.25, 0.0)
 	_right.rotation = Vector3.ZERO
 	_left.position = REST * Vector3(-1, 1, 1)
 	_pose(_right, "grip", 0.0)
 	_hold_item("card")
-	var up := Vector3(0.5, 0.25, -0.35)
-	await _move(_right, Vector3(0.17, -0.15, -0.36), 0.2, up).finished
+	game.sound.play("cloth%d" % (randi() % 2), -16.0, 1.1)
+	await get_tree().create_timer(0.32).timeout
+	# the card is held level and pushed straight into the wall; the elbow is out to the right
+	var into := Basis.looking_at(-n, Vector3.UP) * Basis(Vector3.UP, 0.42) * Basis(Vector3.RIGHT, 0.12)
+	var tip := _item.position + Vector3(0, 0, WR - 0.044)
+	var home := Transform3D(into, at - n * 0.03 - into * tip)
+	var before := Transform3D(into, at + n * 0.07 - into * tip)
+	var inv := cam.global_transform.affine_inverse()
+	var a := inv * before
+	var b := inv * home
+	await _move(_right, a.origin, 0.3, a.basis.get_euler()).finished
+	await _move(_right, b.origin, 0.16, b.basis.get_euler()).finished
+	game.sound.play("click_m", -10.0, 1.3)
+	await get_tree().create_timer(0.16).timeout
 	door.badge()
-	await _move(_right, Vector3(0.17, -0.13, -0.43), 0.09, up).finished
-	await get_tree().create_timer(0.14).timeout
+	await get_tree().create_timer(0.3).timeout
+	await _move(_right, a.origin, 0.14, a.basis.get_euler()).finished
+	hold = false
+	pl.lean_to(0.0, 0.3)
 	await _move(_right, REST, 0.3).finished
 	_hold_item("")
 	_pose(_right, "relaxed", 0.0)
@@ -476,6 +543,8 @@ func _hold_item(id: String) -> void:
 	_item.mesh = mesh
 	_item.material_override = _items[id][1]
 	_item.position = Vector3(0, -0.026, -0.1 - WR - mesh.size.z * 0.3)
+	if id == "card":
+		_item.position = Vector3(0.004, 0.022, -0.092 - WR)      # pinched between thumb and finger, most of it showing
 	_item.visible = true
 
 

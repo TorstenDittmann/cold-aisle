@@ -268,13 +268,16 @@ func _badge(id: String) -> bool:
 	var d: Node3D = kit.doors[id]
 	if d.open > 0.6 and d._target >= 1.0:
 		return true
-	await _aim(d.global_position + Vector3(0, 1.2, 0))
 	for attempt in 3:
+		await _aim(d.global_position + Vector3(0, 1.2, 0))
 		if pl.target == null or not pl.target.has_meta("door"):
 			_fail("standing at door %s but the dot is not on it" % id)
 			return false
 		await _key(KEY_E)
-		await _secs(0.5)
+		await _secs(0.3)
+		while game.hands.busy:
+			await get_tree().process_frame   # the card goes into the reader and comes out again
+		await _secs(0.2)
 		if d._target >= 1.0:
 			break   # a door the log did not expect refuses once
 	if d._target < 1.0:

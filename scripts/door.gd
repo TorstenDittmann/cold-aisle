@@ -77,14 +77,24 @@ func build(kit: RefCounted, door_id: String, door_title: String, pos: Vector3, a
 	var font: Font = load("res://fonts/IBMPlexMono-Medium.ttf")
 	for s: float in [-1.0, 1.0]:
 		var at := _slide * 0.82 + normal * s * 0.12 + Vector3(0, 1.2, 0)
-		var rm := BoxMesh.new()
-		rm.size = Vector3(0.09, 0.15, 0.05) if along_x else Vector3(0.05, 0.15, 0.09)
-		var r := MeshInstance3D.new()
-		r.mesh = rm
-		r.material_override = _reader
-		r.position = at
-		r.layers = layers
-		add_child(r)
+		# the reader: a dark housing with a lamp bar across the top and a slot for the card
+		var housing: Material = kit.mat(Color(0.05, 0.052, 0.058), 0.45, 0.3)
+		for part: Array in [
+			[Vector3(0.11, 0.2, 0.05), Vector3(0, 0, 0), housing],
+			[Vector3(0.08, 0.016, 0.012), Vector3(0, 0.075, 0.024), _reader],
+			[Vector3(0.12, 0.03, 0.03), Vector3(0, -0.035, 0.03), housing],            # the lip the card rests on
+			[Vector3(0.07, 0.006, 0.012), Vector3(0, -0.012, 0.022), kit.mat(Color(0.0, 0.0, 0.0), 0.9)],   # the slot
+		]:
+			var rm := BoxMesh.new()
+			var sz: Vector3 = part[0]
+			rm.size = sz if along_x else Vector3(sz.z, sz.y, sz.x)
+			var r := MeshInstance3D.new()
+			r.mesh = rm
+			r.material_override = part[2]
+			var off: Vector3 = part[1]
+			r.position = at + Vector3(0, off.y, 0) + normal * s * off.z
+			r.layers = layers
+			add_child(r)
 		var body := StaticBody3D.new()
 		body.collision_layer = 2
 		body.collision_mask = 0
@@ -123,6 +133,17 @@ func build(kit: RefCounted, door_id: String, door_title: String, pos: Vector3, a
 			pi.position = normal * s * float(plate[2]) + Vector3(0, 2.36, 0)
 			pi.layers = layers
 			add_child(pi)
+
+
+func is_open() -> bool:
+	return _target >= 1.0
+
+
+## The card slot of the reader on the side `from` is on, and the way it faces.
+func reader_slot(from: Vector3) -> Array:
+	var normal := Vector3.BACK if _slide == Vector3.RIGHT else Vector3.RIGHT
+	var s := 1.0 if (from - global_position).dot(normal) > 0.0 else -1.0
+	return [global_position + _slide * 0.82 + normal * s * 0.15 + Vector3(0, 1.188, 0), normal * s]
 
 
 func DOOR_W() -> float:
