@@ -19,3 +19,12 @@ Each download was then made small for the web build with glTF Transform:
 `office_chair` came out as two chairs; one was cut away by hand. `security_camera` was
 generated and not used. Heights, facing and stretch for each model are set in
 `scripts/build.gd` (`MODEL_H`, `MODEL_TURN`, `MODEL_STRETCH`). `sign_fire.png` is drawn by hand.
+
+Three models were repaired by `tools/fix_models.py` after they were made: `pallet_truck` had a
+second handle standing up off the fork tips, `waste_bin` had no bottom, and `lockers` came out as
+a slab a tenth as deep as it should be (the body is deepened; the doors keep their shape).
+
+To look at every model as the game builds it (top row) beside the model as made (bottom row):
+
+    xvfb-run -a godot --rendering-driver opengl3 --path . -s tools/model_sheet.gd -- --out=/tmp/sheets
+    godot --headless --path . -s tools/model_audit.gd    # triangle, normal, hole and UV-stretch counts
