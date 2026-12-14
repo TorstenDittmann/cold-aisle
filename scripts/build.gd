@@ -289,19 +289,25 @@ const MODEL_BOXY := [
 ]
 ## Wood came out orange. These are cooled and darkened to the building's own timber.
 const MODEL_WOOD := ["bench", "notice_board", "wooden_crate", "workbench", "wood_pallet", "cable_drum"]
-## Models made to fill an exact box (width, height, depth) whatever shape they came out.
+## Models made to fill an exact box (width, height, depth) whatever shape they came out. Keep
+## each box close to the model's own proportions: a box of another shape squashes or stretches
+## everything on the model's faces (a cooling unit drawn out to twice its width, a first-aid
+## cross pulled wide, the papers on the notice board squashed flat). A wide thing is made of
+## several, as the cooling units are.
 const MODEL_FIT := {
 	"security_desk": Vector3(3.5, 0.8, 1.0), "ups_cabinet": Vector3(1.2, 2.0, 0.9), "chiller_unit": Vector3(2.8, 2.4, 2.6),
-	"breaker_panel": Vector3(2.0, 1.5, 0.1), "electrical_cabinet": Vector3(1.0, 2.0, 0.46), "crac_unit": Vector3(2.3, 2.1, 0.8),
-	"power_panel": Vector3(0.42, 0.62, 0.09), "bench": Vector3(1.7, 1.6, 0.45), "notice_board": Vector3(1.7, 1.0, 0.04),
-	"workbench": Vector3(2.0, 0.92, 0.75), "first_aid_box": Vector3(0.36, 0.34, 0.11), "key_cabinet": Vector3(0.42, 0.55, 0.1),
+	"breaker_panel": Vector3(2.0, 1.5, 0.1), "electrical_cabinet": Vector3(1.0, 2.0, 0.46), "crac_unit": Vector3(1.15, 2.1, 0.8),
+	"power_panel": Vector3(0.42, 0.62, 0.09), "bench": Vector3(1.7, 1.6, 0.45), "notice_board": Vector3(1.1, 1.04, 0.04),
+	"workbench": Vector3(2.0, 0.92, 0.75), "first_aid_box": Vector3(0.3, 0.36, 0.11), "key_cabinet": Vector3(0.42, 0.4, 0.1),
 	"wall_clock": Vector3(0.34, 0.34, 0.05), "wood_pallet": Vector3(1.2, 0.15, 0.8), "drop_box": Vector3(0.6, 0.7, 0.6),
 	"extension_ladder": Vector3(0.45, 3.2, 0.08),
 }
 ## Which way a model faces as made, so that `yaw` 0 always means "front towards +z".
 const MODEL_TURN := {"office_chair": -PI * 0.5, "wooden_crate": PI, "wheelie_bin": PI, "security_camera": -PI * 0.5}
 ## Models that came out thinner than the thing is: stretched along their own axes.
-const MODEL_STRETCH := {"lockers": Vector3(1, 1, 4), "gas_cylinder": Vector3(0.65, 1, 0.65)}
+## (lockers came out as a thin slab too; the model itself was deepened, since stretching it here
+## drew its handles and vents out into spikes)
+const MODEL_STRETCH := {"gas_cylinder": Vector3(0.65, 1, 0.65)}
 var _models := {}
 
 
@@ -2330,7 +2336,10 @@ func _dress_bay(r: Room, h: Dictionary, a: int, bay: Dictionary, i0: int, i1: in
 			var uz := bz0 + 3.1 + k * 6.2
 			if uz > bz1 - 1.3:
 				continue
-			_qm(e, "crac_unit", Vector3(wx, 0, uz), face * PI * 0.5)
+			# two cabinets side by side: one model drawn out to the whole width smears its doors
+			var cw: float = (_model("crac_unit")["size"] as Vector3).x
+			for side: float in [-0.5, 0.5]:
+				_qm(e, "crac_unit", Vector3(wx, 0, uz + side * cw), face * PI * 0.5)
 			_q(round, "blue", Vector3(wx, 3.2, uz + 0.6), Vector3(0.17, 2.2, 0.17))
 			_q(round, "pipe_r", Vector3(wx, 3.2, uz + 0.9), Vector3(0.17, 2.2, 0.17))
 			solid(Vector3(wx, 1.05, uz), Vector3(0.8, 2.1, 2.3))
