@@ -1283,7 +1283,7 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 				if (story_aisle and i % 4 == 2) or (not story_aisle and i % 10 == 2) or (story_aisle and not is_b and i == 7):
 					var letter := row_letter(a, side)
 					var text := ("ZONE B · ROW %s · %02d" % [letter, i + 1]) if is_b else ("ZONE A · ROW %s · %d" % [letter, 140 + i])
-					_rack_label(r, cx, side, z, text, layers)
+					_rack_label(r, cx, side, z, text, layers, back, turn)
 			var s0 := bz0
 			var s1 := bz0 + blen
 			if i0 <= GAP1 and i1 > GAP0:
@@ -1325,7 +1325,7 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 		var colour := Color(1.0, 0.75, 0.4) if is_b else Color(0.8, 0.88, 1.0)
 		# a header over the mouth of the aisle, read from in front
 		var words := "%s        %s" % [row_letter(a, 1.0), row_letter(a, -1.0)] if north else "%s        %s" % [row_letter(a, -1.0), row_letter(a, 1.0)]
-		var sign := sign_text(r, words, Vector3(cx, 2.5, sz + out * 0.02), Basis(Vector3.UP, PI) if north else Basis(), 0.0058, colour)
+		var sign := sign_text(r, words, Vector3(cx, 2.5, sz + out * 0.03), Basis(Vector3.UP, PI) if north else Basis(), 0.0058, colour)
 		sign.layers = int(h["shell"])
 		var board := box(r, Vector3(cx, 2.5, sz), Vector3(2.2, 0.42, 0.03), _void_mat, int(h["shell"]))
 		if jig.randf() < 0.3:
@@ -1339,7 +1339,7 @@ func _build_aisle(r: Room, h: Dictionary, a: int) -> void:
 			var bz := sz + out * 0.42
 			box(r, Vector3(bx, 2.42, bz), Vector3(0.03, 0.5, 0.6), _void_mat, int(h["shell"]))
 			for face: float in [-1.0, 1.0]:
-				var blade := sign_text(r, row_letter(a, side), Vector3(bx + face * 0.02, 2.42, bz), Basis(Vector3.UP, face * PI * 0.5), 0.0075, colour)
+				var blade := sign_text(r, row_letter(a, side), Vector3(bx + face * 0.03, 2.42, bz), Basis(Vector3.UP, face * PI * 0.5), 0.0075, colour)
 				blade.layers = int(h["shell"])
 
 	# strip lights. Only the ones near the eye cast real light: see light_strips().
@@ -1525,15 +1525,19 @@ func set_pulse(z: float, gain: float) -> void:
 		m.set_shader_parameter("pulse_gain", gain)
 
 
-func _rack_label(r: Room, cx: float, side: float, z: float, text: String, layers: int) -> void:
-	var facing := Basis(Vector3.UP, -side * PI * 0.5)
+func _rack_label(r: Room, cx: float, side: float, z: float, text: String, layers: int, back := 0.0, turn := Basis()) -> void:
+	# stuck to the door of the rack it names: it follows that rack's set-back and skew, and
+	# stands a little proud of it, so the two never fight over the same depth and flicker
+	var facing := turn * Basis(Vector3.UP, -side * PI * 0.5)
+	var out := facing * Vector3.BACK   # towards the aisle
+	var at := Vector3(cx + side * (FRONT_X - 0.008 + back), 2.085, z)
 	var sticker := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.27, 0.046)
 	sticker.mesh = quad
 	sticker.material_override = mat(Color(0.62, 0.62, 0.58), 0.9)
 	sticker.layers = layers
-	sticker.transform = Transform3D(facing, Vector3(cx + side * (FRONT_X - 0.008), 2.085, z))
+	sticker.transform = Transform3D(facing, at + out * 0.006)
 	(_into_e if _into_e else r.extra).add_child(sticker)
 	var label := Label3D.new()
 	label.text = text
@@ -1544,7 +1548,7 @@ func _rack_label(r: Room, cx: float, side: float, z: float, text: String, layers
 	label.outline_size = 0
 	label.shaded = true
 	label.layers = layers
-	label.transform = Transform3D(facing, Vector3(cx + side * (FRONT_X - 0.011), 2.085, z))
+	label.transform = Transform3D(facing, at + out * 0.012)
 	(_into_e if _into_e else r.extra).add_child(label)
 
 
@@ -2645,8 +2649,8 @@ func _dress_corridor() -> void:
 	for hsign: Array in hung:
 		var x: float = hsign[0]
 		prop(r, Vector3(x, 2.62, cz), Vector3(0.04, 0.34, 2.5), _void_mat)
-		var east := sign_text(r, hsign[1], Vector3(x - 0.025, 2.62, cz), Basis(Vector3.UP, -PI * 0.5), minf(0.003, 2.3 / (String(hsign[1]).length() * 28.8)), Color(0.8, 0.88, 1.0))
-		var west := sign_text(r, hsign[2], Vector3(x + 0.025, 2.62, cz), Basis(Vector3.UP, PI * 0.5), minf(0.003, 2.3 / (String(hsign[2]).length() * 28.8)), Color(0.8, 0.88, 1.0))
+		var east := sign_text(r, hsign[1], Vector3(x - 0.035, 2.62, cz), Basis(Vector3.UP, -PI * 0.5), minf(0.003, 2.3 / (String(hsign[1]).length() * 28.8)), Color(0.8, 0.88, 1.0))
+		var west := sign_text(r, hsign[2], Vector3(x + 0.035, 2.62, cz), Basis(Vector3.UP, PI * 0.5), minf(0.003, 2.3 / (String(hsign[2]).length() * 28.8)), Color(0.8, 0.88, 1.0))
 		east.double_sided = false
 		west.double_sided = false
 	# one fitting has dropped at one end and nobody has put it back

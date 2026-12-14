@@ -73,7 +73,10 @@ void fragment() {
 				* step(0.3, h1(col * 1.7 + iu + rid + floor(TIME * (4.0 + 8.0 * h1(col + rid)))));
 			float dt = smoothstep(0.4, 0.15, abs(fu - 0.5)) * smoothstep(0.34, 0.12, abs(fv - 0.5));
 			vec3 c = mix(vec3(0.1, 1.0, 0.3), vec3(1.0, 0.6, 0.1), step(0.85, h1(col * 3.3 + rid)));
-			em = c * on * dt * 2.6 * mix(0.3, 1.0, kk);
+			// far off, a light is smaller than a pixel: show the row's average glow instead,
+			// or the lights pop in and out from one frame to the next as you walk
+			float far_pp = smoothstep(0.003, 0.009, px);
+			em = c * mix(on * dt, 0.07, far_pp) * 2.6 * mix(0.3, 1.0, kk);
 		} else if (hr > 0.2) {
 			// a server: green status, blue activity, sometimes a bank of port lights
 			alb = vec3(0.06) * (0.5 + 0.5 * gap);
@@ -86,7 +89,9 @@ void fragment() {
 				float dc = floor((u - 0.05) / 0.022);
 				float du = fract((u - 0.05) / 0.022);
 				float a2 = step(0.6, h1(dc * 5.0 + iu * 3.0 + rid + floor(TIME * 12.0 * h1(dc + iu))));
-				em += vec3(0.1, 1.0, 0.3) * smoothstep(0.34, 0.1, abs(du - 0.5)) * smoothstep(0.14, 0.04, abs(fv - 0.22)) * a2 * 1.8 * kk;
+				float bay = smoothstep(0.34, 0.1, abs(du - 0.5)) * smoothstep(0.14, 0.04, abs(fv - 0.22)) * a2;
+				// the same for the drive lights: their average once they are under a pixel
+				em += vec3(0.1, 1.0, 0.3) * mix(bay, 0.03, smoothstep(0.003, 0.009, px)) * 1.8 * kk;
 			}
 			// the odd amber fault light; as the night goes wrong there are more, and they are red
 			float fault = step(0.985 - 0.13 * unrest, h1(iu * 3.7 + rid * 5.3));
@@ -107,7 +112,10 @@ void fragment() {
 		em *= mix(mix(0.75, 0.6 + 0.4 * hole, near), 1.0, open);
 		// a strip of tape and a paper tag, on about one door in eight
 		float tv = 1.1 + 0.6 * h1(rid * 2.3);
-		float tag = step(0.875, h1(rid * 6.1 + 4.0)) * (1.0 - open) * step(abs(u + 0.1 + 0.2 * h1(rid)), 0.055) * step(abs(v - tv), 0.04);
+		// edges by coverage, so the tag does not crawl at a distance
+		float tag = step(0.875, h1(rid * 6.1 + 4.0)) * (1.0 - open)
+			* clamp((0.055 - abs(u + 0.1 + 0.2 * h1(rid))) / px + 0.5, 0.0, 1.0)
+			* clamp((0.04 - abs(v - tv)) / px + 0.5, 0.0, 1.0);
 		alb = mix(alb, vec3(0.5, 0.47, 0.3) * (0.7 + 0.5 * h1(rid * 8.0)), tag);
 		em *= 1.0 - tag;
 		rough = 0.6;
