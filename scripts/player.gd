@@ -20,6 +20,20 @@ var crouching := false
 var stamina := 1.0            # a jog spends it; walking and standing give it back
 var winded := false          # spent: no jogging until some of it is back, and you can be heard breathing
 var torch_flicker := 0.0     # 0..1, set by the story near Cage 7 equipment
+## The torch runs on a battery. It drains while the lamp is on and charges itself again
+## once the lamp has been off for a little while. Low, the beam browns out and stutters;
+## empty, it dies, and will not come back on until it has some charge again.
+const BATTERY_LIFE := 150.0        # seconds of light from full to empty
+const BATTERY_CHARGE := 50.0       # seconds from empty to full
+const CHARGE_DELAY := 5.0          # seconds of dark before it starts to charge
+const CHARGE_DELAY_EMPTY := 8.0    # longer when it has been run flat
+const BATTERY_LOW := 0.2           # below this the beam dims and starts to stutter
+const BATTERY_RESTART := 0.12      # an empty battery needs this much before the lamp lights
+var battery := 1.0           # 0..1
+var battery_dead := false    # run flat: stays off until it is back over BATTERY_RESTART
+var endless_battery := false # tests: the battery neither drains nor dies
+var _rest := 0.0             # seconds the lamp has been off
+var _cut := 0.0              # a dying lamp drops out for this long
 var touch_move := Vector2.ZERO  # the on-screen stick
 var touch_jog := false
 var touch_crouch := false
@@ -91,8 +105,52 @@ func look(rel: Vector2) -> void:
 
 
 func toggle_torch() -> void:
+	if not torch.visible and battery_dead:
+		# the switch clicks, and nothing: a weak flash would give away a light that is not there
+		game.sound.play("tick", -9.0, 1.15)
+		return
 	torch.visible = not torch.visible
 	game.sound.play("tick", -6.0, 1.6)
+
+
+func _drain(delta: float) -> void:
+	if endless_battery:
+		battery = 1.0
+		battery_dead = false
+		return
+	var running: bool = not game.paused and not game.cine.playing
+	if torch.visible and running:
+		_rest = 0.0
+		battery = maxf(0.0, battery - delta / BATTERY_LIFE)
+		if battery <= 0.0:
+			# out: one last stutter of the switch and it is gone
+			torch.visible = false
+			battery_dead = true
+			game.sound.play("tick", -8.0, 1.25)
+	elif running:
+		_rest += delta
+		if _rest > (CHARGE_DELAY_EMPTY if battery_dead else CHARGE_DELAY):
+			battery = minf(1.0, battery + delta / BATTERY_CHARGE)
+	if battery_dead and battery >= BATTERY_RESTART:
+		battery_dead = false
+
+
+## How much of the lamp a tired battery still gives: full above BATTERY_LOW, then it browns
+## out, and near the end it drops out for a moment now and then, more often as it fails.
+func _battery_light(delta: float) -> float:
+	if battery >= BATTERY_LOW:
+		_cut = 0.0
+		return 1.0
+	var low := 1.0 - battery / BATTERY_LOW          # 0 at the threshold, 1 when empty
+	var k := lerpf(1.0, 0.45, low)
+	var t := Time.get_ticks_msec()
+	k *= 1.0 - 0.18 * low * (0.5 + 0.5 * sin(t * 0.0061) * sin(t * 0.0234))
+	_cut -= delta
+	if _cut <= 0.0 and randf() < delta * (0.15 + 2.6 * low * low):
+		_cut = randf_range(0.04, 0.09 + 0.25 * low)
+	if _cut > 0.0:
+		k *= 0.04 if low > 0.6 else 0.25
+	return k
 
 
 ## Come round on the floor and get up. Used after being caught.
@@ -239,7 +297,8 @@ func _physics_process(delta: float) -> void:
 		var reach := 14.0 if lit_at.is_empty() else eye.distance_to(lit_at["position"])
 		var open_to := clampf(pow(reach / 5.5, 1.1), 0.1, 1.0)
 		_iris = lerpf(_iris, open_to, 1.0 - exp(-delta * (9.0 if open_to < _iris else 3.5)))
-	var lamp := 40.0 * _iris
+	_drain(delta)
+	var lamp := 40.0 * _iris * _battery_light(delta)
 	if torch.visible and torch_flicker > 0.0:
 		var n := sin(Time.get_ticks_msec() * 0.031) * sin(Time.get_ticks_msec() * 0.0173)
 		torch.light_energy = lamp * (1.0 - torch_flicker * (0.5 + 0.5 * n) * (1.0 if randf() > 0.08 else 1.6))
