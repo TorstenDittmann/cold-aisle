@@ -23,6 +23,11 @@ var busy := false
 var _right: Node3D
 var _left: Node3D
 var _item: MeshInstance3D
+## The badge card, and where it sits in the closed right hand (from the arm's grip point):
+## level with the crease between thumb and first finger, its back third inside the fist.
+const CARD := Vector3(0.056, 0.003, 0.088)
+const CARD_AT := Vector3(-0.042, -0.04, -0.115)
+const CARD_TURN := Vector3(0.0, -0.175, -0.14)     # turned 10° in across the knuckles, rolled 8° with the thumb
 var _items := {}
 var _meshes := {}
 
@@ -57,7 +62,7 @@ func build(g: Node) -> void:
 		"cable": [Vector3(0.022, 0.022, 0.5), _mat(Color(0.85, 0.58, 0.04), 0.0)],
 		"paper": [Vector3(0.15, 0.004, 0.2), _mat(Color(0.72, 0.7, 0.62), 0.0)],
 		"slab": [Vector3(0.075, 0.012, 0.15), _mat(Color(0.05, 0.05, 0.06), 0.4)],
-		"card": [Vector3(0.056, 0.003, 0.088), _mat(Color(0.8, 0.8, 0.76), 0.2)],
+		"card": [CARD, _mat(Color(0.8, 0.8, 0.76), 0.2)],
 	}
 	visible = false
 	_build_device()
@@ -506,9 +511,10 @@ func swipe(door: Node) -> void:
 	_hold_item("card")
 	game.sound.play("cloth%d" % (randi() % 2), -16.0, 1.1)
 	await get_tree().create_timer(0.32).timeout
-	# the card is held level and pushed straight into the wall; the elbow is out to the right
-	var into := Basis.looking_at(-n, Vector3.UP) * Basis(Vector3.UP, 0.42) * Basis(Vector3.RIGHT, 0.12)
-	var tip := _item.position + Vector3(0, 0, WR - 0.044)
+	# the card goes in level and square to the slot, and the hand follows from how it holds
+	# the card: the forearm ends up angled a little in from the right, the wrist rolled a touch
+	var into := Basis.looking_at(-n, Vector3.UP) * _item.basis.inverse()
+	var tip := Vector3(0, 0, WR) + _item.position + _item.basis * Vector3(0, 0, -CARD.z * 0.5)
 	var home := Transform3D(into, at - n * 0.03 - into * tip)
 	var before := Transform3D(into, at + n * 0.07 - into * tip)
 	var inv := cam.global_transform.affine_inverse()
@@ -543,8 +549,12 @@ func _hold_item(id: String) -> void:
 	_item.mesh = mesh
 	_item.material_override = _items[id][1]
 	_item.position = Vector3(0, -0.026, -0.1 - WR - mesh.size.z * 0.3)
+	_item.basis = Basis()
 	if id == "card":
-		_item.position = Vector3(0.004, 0.022, -0.092 - WR)      # pinched between thumb and finger, most of it showing
+		# a key grip: the back of the card is clamped between the pad of the thumb and the
+		# side of the curled first finger, and the rest sticks out forward from that gap
+		_item.position = CARD_AT - Vector3(0, 0, WR)
+		_item.basis = Basis.from_euler(CARD_TURN)
 	_item.visible = true
 
 

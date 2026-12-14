@@ -958,6 +958,15 @@ func _shot(args: Dictionary) -> void:
 		atmos.uncanny.force = args["uncanny"]
 	if args.has("spot"):
 		atmos.uncanny.force_spot = int(args["spot"])
+	if args.has("frames") and args.has("every"):
+		# a run of frames spaced out in time, standing still: to watch a hand move through a swipe
+		await get_tree().create_timer(float(args.get("wait", "0.5"))).timeout
+		for i in int(args["frames"]):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(String(args["out"]).replace(".png", "_%02d.png" % i))
+			await get_tree().create_timer(float(args["every"])).timeout
+		get_tree().quit()
+		return
 	if args.has("frames"):
 		# walk forward and save a run of frames, to look for shimmer in motion
 		player.auto_dir = -player.global_transform.basis.z
