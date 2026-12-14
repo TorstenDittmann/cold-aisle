@@ -51,6 +51,10 @@ var _mono: Font
 var _mono_light: Font
 var _hud: CanvasLayer
 var _reticle: ColorRect
+var _cells: Array[ColorRect] = []   # the torch battery, five short bars in the corner
+var _cells_box: Control
+var _cells_t := 0.0                 # seconds left to keep it up after the torch was touched
+var _cells_was := false
 var _prompt: Label
 var _toast: Label
 var _toast_t := 0.0
@@ -184,11 +188,47 @@ func _process(delta: float) -> void:
 	var show_goal: bool = paused or (_goal_t > 0.0 and not in_scene and not terminal.is_open and not cctv.is_open)
 	_goal.visible = started and not _ending.visible
 	_goal.modulate.a = 0.0 if terminal.is_open or cctv.is_open else move_toward(_goal.modulate.a, 1.0 if show_goal else 0.0, delta * 1.5)
+	_update_battery(delta)
 	_update_hints(delta)
 	if _fps.visible:
 		_fps.text = "%d fps · %d x %d · %d draws · %s" % [
 			Engine.get_frames_per_second(), view.size.x, view.size.y,
 			int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)), room]
+
+
+## The torch battery: five short bars low in the corner, near where the lamp is held. Up
+## while the lamp is on, and for a few seconds after it is switched; while it charges it
+## sits there faintly. Amber when it is low; when it has run flat the last bar blinks.
+func _update_battery(delta: float) -> void:
+	var on: bool = player.torch.visible
+	if on != _cells_was:
+		_cells_was = on
+		_cells_t = 3.0
+	if player.battery_dead:
+		_cells_t = maxf(_cells_t, 0.5)
+	_cells_t -= delta
+	var b: float = player.battery
+	var low: bool = b < player.BATTERY_LOW
+	var want := 0.0
+	if on or _cells_t > 0.0:
+		want = 0.75 if low or player.battery_dead else 0.5
+	elif b < 0.999:
+		want = 0.28
+	var gone: bool = not started or cine.playing or terminal.is_open or cctv.is_open or _ending.visible or player.endless_battery
+	_cells_box.modulate.a = 0.0 if gone else move_toward(_cells_box.modulate.a, want, delta * 2.0)
+	var win := get_viewport().get_visible_rect().size
+	var w := _cells_box.size.x
+	_cells_box.position = Vector2(win.x - 228.0 - w * 0.5, win.y - 44.0) if touch.active else Vector2(win.x - 36.0 - w, win.y - 40.0)
+	var lit := AMBER if low or player.battery_dead else INK
+	var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009)
+	for i in _cells.size():
+		var fill := clampf(b * _cells.size() - i, 0.0, 1.0)
+		var c := lit
+		c.a = lerpf(0.16, 1.0, fill)
+		if i == 0 and (player.battery_dead or b < 0.08):
+			c = AMBER
+			c.a = 0.2 + 0.8 * blink
+		_cells[i].color = c
 
 
 func footstep(jogging: bool, crouching: bool) -> void:
@@ -688,6 +728,19 @@ func _build_lens_and_hud() -> void:
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_reticle)
 
+	_cells_box = Control.new()
+	_cells_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cells_box.size = Vector2(5 * 12 + 4 * 3, 4)
+	_cells_box.modulate.a = 0.0
+	_hud.add_child(_cells_box)
+	for i in 5:
+		var cell := ColorRect.new()
+		cell.size = Vector2(12, 4)
+		cell.position = Vector2(i * 15, 0)
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cells_box.add_child(cell)
+		_cells.append(cell)
+
 	_prompt = _label(13, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_toast = _label(15, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -847,6 +900,7 @@ func _anchor(l: Label, preset: Control.LayoutPreset, offset: Vector2) -> void:
 ##   walktest                    walk through every door and the crawl space
 ##   speed=N                     run the clock N times faster, for the tests
 ##   act=N                       start at act N
+##   battery=F                   start the torch battery at F (0..1); without it the tests never drain it
 ##   act=N at=x,y,z,yaw out=f.png [torch] [handheld=PAGE] [all] [use=ID] [ending=KIND] [title]
 func _apply_test_args() -> bool:
 	var args := {}
@@ -864,6 +918,9 @@ func _apply_test_args() -> bool:
 		atmos.calm = true
 	if args.has("speed"):
 		Engine.time_scale = float(args["speed"])
+	# the tests play the night without minding the torch; `battery=F` runs it from F instead
+	if (args.has("walktest") or args.has("autotest") or args.has("playtest") or args.has("out")) and not args.has("battery"):
+		player.endless_battery = true
 	if args.has("walktest"):
 		test_mode = true
 		fade(0.0, 0.3)
@@ -920,6 +977,8 @@ func _shot(args: Dictionary) -> void:
 		var v: PackedStringArray = args["at"].split(",")
 		player.place(Vector3(float(v[0]), float(v[1]), float(v[2])), float(v[3]) if v.size() > 3 else 0.0)
 	player.torch.visible = args.has("torch")
+	if args.has("battery"):
+		player.battery = float(args["battery"])
 	if args.has("pitch"):
 		player._pitch = float(args["pitch"])
 	if args.has("all"):
