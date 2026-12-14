@@ -1,6 +1,8 @@
 extends Node
 ## Cutscenes. A cutscene is a list of shots; each shot moves a second camera from one
 ## place to another while a line of text sits under the picture. Any key or a tap skips.
+## The line is also spoken, when audio/voice/ has a recording of it (tools/build_voice.py
+## names each file after the md5 of its caption). A shot lasts at least as long as its line.
 ##
 ## A shot is a Dictionary:
 ##   from, to      camera position at the start and end (Vector3)
@@ -23,6 +25,8 @@ var _top: ColorRect
 var _bottom: ColorRect
 var _caption: Label
 var _hint: Label
+var _voice: AudioStreamPlayer
+var _hush := 0.0   # how far the voice is faded out after a skip, 0..1
 
 
 func build(g: Node, hud: CanvasLayer, mono: Font) -> void:
@@ -53,6 +57,20 @@ func build(g: Node, hud: CanvasLayer, mono: Font) -> void:
 	_hint.add_theme_color_override("font_color", Color(0.4, 0.42, 0.46))
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_hint)
+	_voice = AudioStreamPlayer.new()
+	_voice.volume_db = VOICE_DB
+	add_child(_voice)
+
+
+const VOICE_DB := -1.0
+
+
+## The recording of a caption, or null when there is none.
+func voice_for(text: String) -> AudioStream:
+	if text == "":
+		return null
+	var path := "res://audio/voice/%s.ogg" % text.md5_text().substr(0, 10)
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 func _process(delta: float) -> void:
@@ -73,6 +91,12 @@ func _process(delta: float) -> void:
 	_hint.position = Vector2(size.x - 130, 16)
 	if playing:
 		_age += delta
+	# a skipped line does not stop dead: it is pulled away over a quarter of a second
+	if _hush > 0.0 and _voice.playing:
+		_hush = minf(1.0, _hush + delta * 4.0)
+		_voice.volume_db = VOICE_DB + linear_to_db(maxf(1.0 - _hush, 0.0001))
+		if _hush >= 1.0:
+			_voice.stop()
 
 
 func skip() -> void:
@@ -102,6 +126,15 @@ func play(shots: Array) -> void:
 		var look_to: Vector3 = s.get("look_to", look)
 		var secs: float = s.get("secs", 5.0)
 		_caption.text = s.get("text", "")
+		var line := voice_for(_caption.text)
+		_hush = 0.0
+		_voice.volume_db = VOICE_DB
+		_voice.stop()
+		if line != null:
+			_voice.stream = line
+			_voice.play()
+			# hold the shot until the line is said, with a beat after it
+			secs = maxf(secs, line.get_length() + 0.6)
 		cam.position = from
 		cam.look_at(look)
 		if first:
@@ -122,6 +155,8 @@ func play(shots: Array) -> void:
 		if s.has("tick"):
 			(s["tick"] as Callable).call(1.0)
 	_caption.text = ""
+	if _voice.playing:
+		_hush = maxf(_hush, 0.001)
 	await game.fade(1.0, 0.45)
 	show_all = false
 	playing = false
