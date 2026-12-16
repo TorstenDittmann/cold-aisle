@@ -47,7 +47,7 @@ func setup(a: Node3D) -> void:
 	kit = a.kit
 	_chair = _build_chair()
 	_figure = atmos._watcher.duplicate()
-	_figure.get_node("Haze").free()   # a copy of the card would not be in the shared list
+	_figure.get_node("Haze").free()   # one card of its own
 	Haze.attach(_figure)
 	add_child(_figure)
 	_below = atmos._watcher.duplicate()

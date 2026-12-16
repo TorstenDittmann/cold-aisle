@@ -8,7 +8,7 @@ Open the folder in Godot 4.7 and press Play, or from a terminal:
 
     godot --path .
 
-Nothing about the controls is shown on the title. Each one is taught in play the first time it is useful, and the pause screen lists them all. For reference: click to capture the mouse, WASD to move, Shift to jog, Ctrl to crouch, F for the torch, E to use things and badge doors, Q for the handheld, Tab (or R) to turn its page, 1 to 5 to set the pixel size, F3 for frame stats, H to cycle the air around the figure (ten looks and none, see `scripts/haze.gd`), Esc to pause. While paused, `[` `]` change look speed and `-` `=` change volume. Space skips a cutscene.
+Nothing about the controls is shown on the title. Each one is taught in play the first time it is useful, and the pause screen lists them all. For reference: click to capture the mouse, WASD to move, Shift to jog, Ctrl to crouch, F for the torch, E to use things and badge doors, Q for the handheld, Tab (or R) to turn its page, 1 to 5 to set the pixel size, F3 for frame stats, Esc to pause. While paused, `[` `]` change look speed and `-` `=` change volume. Space skips a cutscene.
 
 On a phone or tablet the first touch switches to touch controls and asks the browser for fullscreen and landscape: drag on the left to walk, drag on the right to look, and use the round buttons for everything else. An iPhone does not let a web page go fullscreen; add the page to the home screen to get rid of the browser bars there.
 
