@@ -2,4 +2,5 @@
 build/
 *.import.tmp
 tools/.audio_src/
+tools/.voice_src/
 __pycache__/

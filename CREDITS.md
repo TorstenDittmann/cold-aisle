@@ -2,6 +2,13 @@
 
 Cold Aisle's code, shaders and level are original to this repository.
 
+## Voice
+
+The narrator in the cutscenes is synthetic: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad,
+Apache 2.0, voice `af_heart`, run locally through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT)
+by `tools/build_voice.py`, then made mechanical (ring modulation, a metal comb, lower pitch,
+fewer bits) and levelled with numpy and ffmpeg.
+
 ## Sound
 
 Every sound of the building is a recording: the fans and plant, footsteps, doors, switches,
