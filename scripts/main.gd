@@ -8,6 +8,7 @@ extends Node3D
 ## Text (handheld, consoles, prompts) is drawn at full resolution on top.
 
 const Kit := preload("res://scripts/build.gd")
+const Haze := preload("res://scripts/haze.gd")
 const PIXEL_ROWS: Array[int] = [180, 240, 300, 360, 540]
 const SETTINGS_PATH := "user://settings.cfg"
 const AMBER := Color(1.0, 0.7, 0.28)
@@ -131,8 +132,8 @@ func _process(delta: float) -> void:
 	_pause.visible = paused and not touch.active and not _ending.visible
 	_pause_bg.visible = _pause.visible
 	if _pause.visible:
-		_pause.text = "HALDEN DC-3  ·  NIGHT SHIFT  ·  PAUSED\n\nclick to go back in\n\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF        fullscreen\nF3       frame stats\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
-			player.sens, int(round(sound.volume * 100.0)), _rows_i + 1]
+		_pause.text = "HALDEN DC-3  ·  NIGHT SHIFT  ·  PAUSED\n\nclick to go back in\n\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF        fullscreen\nF3       frame stats\nH        figure haze  %d\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
+			player.sens, int(round(sound.volume * 100.0)), _rows_i + 1, Haze.variant]
 	var win := get_viewport().get_visible_rect().size
 	_turn.visible = touch.active and win.y > win.x
 	_ending_text.size = Vector2(minf(900.0, win.x - 160.0), win.y - 120.0)
@@ -342,6 +343,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var code := key.physical_keycode
 		if event.is_action_pressed("toggle_stats"):
 			_fps.visible = not _fps.visible
+		elif code == KEY_H:
+			# the air around the figure: try each look in turn
+			Haze.pick(Haze.variant + 1)
+			toast(Haze.label(), 2.0)
 		elif code >= KEY_1 and code < KEY_1 + PIXEL_ROWS.size():
 			# number keys pick the pixel size: 1 is the chunkiest
 			_rows_i = code - KEY_1
@@ -912,6 +917,8 @@ func _apply_test_args() -> bool:
 	for a: String in raw:
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("haze"):
+		Haze.pick(int(args["haze"]))
 	if args.has("dread"):
 		atmos.force_dread = float(args["dread"])
 	if args.has("calm"):

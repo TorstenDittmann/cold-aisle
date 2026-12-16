@@ -4,6 +4,7 @@ extends Node3D
 ## drawn to torchlight and to jogging footsteps. It cannot follow you into a hot aisle.
 
 const Kit := preload("res://scripts/build.gd")
+const Haze := preload("res://scripts/haze.gd")
 const Z_N := -1.3
 const Z_S := Kit.AISLE_LEN + 1.3
 const N := Kit.AISLES
@@ -50,6 +51,7 @@ func _ready() -> void:
 		am.material_override = black
 		am.position = Vector3(s * 0.26, 1.2, 0)
 		add_child(am)
+	Haze.attach(self)
 	visible = false
 	reset()
 

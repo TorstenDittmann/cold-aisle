@@ -14,6 +14,7 @@ extends Node3D
 ## It is all pooled: a handful of nodes that follow you round a hall far too big to fill.
 
 const Kit := preload("res://scripts/build.gd")
+const Haze := preload("res://scripts/haze.gd")
 const ACT_CLOCK := [0.0, 1320.0, 1390.0, 1470.0, 1520.0, 1570.0]
 const ACT_CAP := [0.0, 1385.0, 1465.0, 1516.0, 1566.0, 1620.0]
 const MIST_N := 8
@@ -1084,6 +1085,7 @@ func _build_watcher() -> void:
 		am.material_override = black
 		am.position = Vector3(s * 0.26, 1.2, 0)
 		_watcher.add_child(am)
+	Haze.attach(_watcher)
 	_watcher.visible = false
 	add_child(_watcher)
 
