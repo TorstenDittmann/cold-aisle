@@ -12,6 +12,7 @@ extends Node3D
 ##   desk      the chair at the security desk has turned to face the door while you were out
 
 const Kit := preload("res://scripts/build.gd")
+const Haze := preload("res://scripts/haze.gd")
 const MOMENTS := ["chair", "below", "corridor", "prints"]
 ## Where someone can stand in front of a camera: CAM 02 corridor, 05 UPS room, 01 dock.
 const ON_CAMERA := [Vector3(-2.5, 0, -4.3), Vector3(22.6, 0, -8.6), Vector3(-5.4, 0, -8.6)]
@@ -46,8 +47,11 @@ func setup(a: Node3D) -> void:
 	kit = a.kit
 	_chair = _build_chair()
 	_figure = atmos._watcher.duplicate()
+	_figure.get_node("Haze").free()   # one card of its own
+	Haze.attach(_figure)
 	add_child(_figure)
 	_below = atmos._watcher.duplicate()
+	_below.get_node("Haze").free()   # a reflection does not bend the air
 	# a reflection is as bright as the person it is of: grey, where the watcher is black
 	var pale := StandardMaterial3D.new()
 	pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
