@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <MantisRoot Condition="'$(MantisRoot)' == ''">$(MANTIS_ROOT)</MantisRoot>
+  </PropertyGroup>
+  <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
+  <ItemGroup>
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
+    <Compile Remove="tools/**" />
+    <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" />
+  </ItemGroup>
+</Project>
