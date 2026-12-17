@@ -15,6 +15,7 @@ extends Node3D
 
 const Kit := preload("res://scripts/build.gd")
 const Haze := preload("res://scripts/haze.gd")
+const Silhouette := preload("res://scripts/silhouette.gd")
 const ACT_CLOCK := [0.0, 1320.0, 1390.0, 1470.0, 1520.0, 1570.0]
 const ACT_CAP := [0.0, 1385.0, 1465.0, 1516.0, 1566.0, 1620.0]
 const MIST_N := 8
@@ -207,6 +208,7 @@ func _feel(delta: float) -> void:
 		var frac := clampf((game.clock - ACT_CLOCK[n]) / (ACT_CAP[n] - ACT_CLOCK[n]), 0.0, 1.0)
 		want = clampf((n - 1 + frac) / 5.0 + 0.03 * s.defy + 0.02 * s.caught_n, 0.0, 1.0)
 	dread = move_toward(dread, want, delta * 0.04)
+	game.sound.dread = dread
 
 	var lit := 1.0
 	var dens := 0.022 + 0.02 * dread
@@ -889,6 +891,7 @@ func _player3d(unit: float, far: float) -> AudioStreamPlayer3D:
 	p.max_distance = far
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	p.panning_strength = 1.4
+	p.bus = "Ambience"
 	add_child(p)
 	return p
 
@@ -1060,31 +1063,9 @@ func _build_watcher() -> void:
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color(0, 0, 0)
 	black.disable_fog = true
-	var body := CapsuleMesh.new()
-	body.radius = 0.19
-	body.height = 1.85
-	var b := MeshInstance3D.new()
-	b.mesh = body
-	b.material_override = black
-	b.position.y = 0.93
-	_watcher.add_child(b)
-	var head := SphereMesh.new()
-	head.radius = 0.13
-	head.height = 0.3
-	var hd := MeshInstance3D.new()
-	hd.mesh = head
-	hd.material_override = black
-	hd.position.y = 2.0
-	_watcher.add_child(hd)
-	for s: float in [-1.0, 1.0]:
-		var arm := CapsuleMesh.new()
-		arm.radius = 0.055
-		arm.height = 1.0
-		var am := MeshInstance3D.new()
-		am.mesh = arm
-		am.material_override = black
-		am.position = Vector3(s * 0.26, 1.2, 0)
-		_watcher.add_child(am)
+	var body := Silhouette.new()
+	body.build(black)
+	_watcher.add_child(body)
 	Haze.attach(_watcher)
 	_watcher.visible = false
 	add_child(_watcher)
@@ -1146,6 +1127,7 @@ func _run_watcher(delta: float) -> void:
 			if _watch_seen > 0.3:
 				_watch = 2
 				game.sound.play("stall", -16.0, 0.7)
+				game.sound.sting("reveal")
 		if _watch_t <= 0.0 and not _sees(at, 0.3, 60.0):
 			_hide_watcher(false)
 		elif d < 8.0 or not allowed:

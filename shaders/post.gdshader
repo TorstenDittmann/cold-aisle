@@ -14,6 +14,7 @@ uniform float keep = 0.6;           // how much of the original colour survives 
 uniform float dread = 0.0;          // 0..1: the night getting worse
 uniform float lid = 0.0;            // 0 = eye open, 1 = eye closed
 uniform float noise = 0.0;          // 0..1 signal loss, used when you are caught
+uniform float gamma = 1.0;          // the player's brightness setting: above 1 lifts the dark
 
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -45,6 +46,7 @@ void fragment() {
 	vec2 k = d * dot(d, d) * fringe * 4.0;
 	vec3 c = vec3(texture(screen_tex, uv - k).r, texture(screen_tex, uv).g, texture(screen_tex, uv + k).b);
 	c = max((c - 0.5) * contrast + 0.5, vec3(0.0));
+	c = pow(c, vec3(1.0 / gamma));
 	c *= 1.0 - (vignette + 0.2 * dread) * smoothstep(0.3, 1.1, length(d * vec2(aspect, 1.0)) * 1.15);
 	float n = h2(cell + floor(TIME * 12.0) * 31.7);
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));

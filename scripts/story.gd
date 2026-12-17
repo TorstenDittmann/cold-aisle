@@ -552,6 +552,20 @@ func new_game() -> void:
 	begin_act(1, true)
 
 
+## Start the night at act `n`, chosen on the title once an ending has been seen. Whatever
+## the earlier acts would have handed you is in your pocket already.
+func start_at(n: int) -> void:
+	defy = 0
+	caught_n = 0
+	notes.clear()
+	jobs.clear()
+	job_ghost = ""
+	if n >= 5:
+		for id: String in ["label", "note1", "note2", "note3"]:
+			notes.append(id)
+	begin_act(n, true)
+
+
 func has_save() -> int:
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) != OK:
@@ -1090,6 +1104,7 @@ func _ending(kind: String) -> void:
 				"",
 				"ENDING 3 OF 3 · STAY",
 			]
+	game.saw_ending(kind.trim_suffix("_logged"))
 	var cf := ConfigFile.new()
 	cf.save(SAVE_PATH)   # the night is over: clear the checkpoint
 	game.sound.alarm(false)
@@ -1112,10 +1127,14 @@ func caught(reason: String) -> void:
 	countdown = -1.0
 	game.banner("")
 	game.sound.alarm(false)
+	game.terminal.close()
+	if reason == "figure":
+		await _held()
 	game.sound.play("thump")
 	game.set_noise(1.0)
-	game.terminal.close()
 	var wake := func() -> void:
+		if reason == "figure":
+			game.figure.release()
 		_teleport("desk")
 		game.set_noise(0.0)
 		game.figure.reset()
@@ -1133,6 +1152,30 @@ func caught(reason: String) -> void:
 	game.toast("You are on the floor of the security office. The door log says you walked here.", 8.0)
 	if reason == "gas":
 		_abort_gas(true)
+
+
+## The two seconds before the frame closes, when the figure has you. Your eye is pulled
+## round to it, it is close enough to fill the picture, the lamp stutters and dies on it,
+## the fans stop and the picture comes apart.
+func _held() -> void:
+	var pl: Node3D = game.player
+	game.hold = true
+	game.handheld.raised = false
+	game.figure.grab(pl)
+	game.sound.sting("caught")
+	pl.face(game.figure.global_position + Vector3(0, 1.45, 0), 0.16)
+	var lamp: bool = pl.torch.visible or pl.battery > 0.05
+	pl.torch.visible = lamp
+	var t := 0.0
+	while t < 1.7:
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		t += d
+		pl.torch_flicker = clampf(t / 1.1, 0.0, 1.0)
+		game.set_noise(clampf((t - 1.0) / 0.7, 0.0, 1.0) * 0.6)
+		if t > 1.25:
+			pl.torch.visible = false
+	pl.torch_flicker = 0.0
 
 
 # ---------------------------------------------------------------- every frame
@@ -1204,7 +1247,8 @@ func _process(delta: float) -> void:
 	if room == "hall_b" and not flags.has("epo"):
 		var d := Vector2(p.x - (Kit.HALL_B_X + 6.0), p.z - (Kit.CONSOLE_Z + 0.3)).length()
 		near_cage = clampf(1.0 - (d - 4.0) / 7.0, 0.0, 1.0)
-	game.player.torch_flicker = near_cage * 0.8
+	if not _busy:
+		game.player.torch_flicker = near_cage * 0.8
 
 
 # ---------------------------------------------------------------- teaching the controls

@@ -9,6 +9,10 @@ Apache 2.0, voice `af_heart`, run locally through [kokoro-onnx](https://github.c
 by `tools/build_voice.py`, then made mechanical (ring modulation, a metal comb, lower pitch,
 fewer bits) and levelled with numpy and ffmpeg.
 
+## Score
+
+The music and stings are synthesised by `tools/gen_score.py` (numpy and ffmpeg): sine clusters, filtered noise, nothing sampled.
+
 ## Sound
 
 Every sound of the building is a recording: the fans and plant, footsteps, doors, switches,
