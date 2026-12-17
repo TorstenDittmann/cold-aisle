@@ -59,10 +59,16 @@ func build(g: Node, hud: CanvasLayer, mono: Font) -> void:
 	hud.add_child(_hint)
 	_voice = AudioStreamPlayer.new()
 	_voice.volume_db = VOICE_DB
+	_voice.bus = "Voice"
 	add_child(_voice)
 
 
 const VOICE_DB := -1.0
+
+
+## The player's caption size, 1 = as designed.
+func set_caption_scale(k: float) -> void:
+	_caption.add_theme_font_size_override("font_size", int(round(17 * k)))
 
 
 ## The recording of a caption, or null when there is none.

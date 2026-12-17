@@ -74,6 +74,17 @@ var _title: Control
 var _title_info: Label
 var _pause: Label
 var _pause_bg: ColorRect
+var settings: Control
+var pad: Node
+var pad_paused := false
+var _synth := false
+var gamma := 1.0
+var invert := false
+var fov := 66.0
+var captions := 1
+var calibrated := false
+var endings_seen := {}      # comply, defy, stay: kept with the settings, never cleared
+var _title_act := 0         # 0 a new night, 1..5 start at that act (after an ending)
 var _turn: Label
 var _ending: Control
 var _ending_text: RichTextLabel
@@ -126,14 +137,22 @@ func _process(delta: float) -> void:
 	if touch.active:
 		paused = started and touch.paused and not in_scene
 	else:
-		paused = started and not test_mode and not in_scene and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+		if not pad.active:
+			pad_paused = false
+		paused = started and not test_mode and not in_scene and (pad_paused if pad.active else Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
 	player.frozen = paused or hold or hands.hold or in_scene or terminal.is_open or cctv.is_open or not started
 	_pause.visible = paused and not touch.active and not _ending.visible
 	_pause_bg.visible = _pause.visible
-	if _pause.visible:
-		_pause.text = "HALDEN DC-3  ·  NIGHT SHIFT  ·  PAUSED\n\nclick to go back in\n\n\n[  ]     look speed   %.1f\n-  =     volume       %d%%\n1 to 5   pixel size   %d\nF        fullscreen\nF3       frame stats\n\nW A S D  walk         SHIFT  jog       CTRL  crouch\nE        use          F      torch     Q     handheld" % [
-			player.sens, int(round(sound.volume * 100.0)), _rows_i + 1]
+	if _pause.visible != settings.is_open():
+		if _pause.visible:
+			settings.open()
+		else:
+			settings.close()
 	var win := get_viewport().get_visible_rect().size
+	if _pause.visible:
+		var controls := "LEFT STICK   walk\nRIGHT STICK  look\nLB           jog\nB            crouch\nA            use, badge a door\nX            torch\nY            handheld\nRB           turn its page" if pad.active else "W A S D  walk\nSHIFT    jog\nCTRL     crouch\nE        use, badge a door\nF        torch\nQ        handheld\nTAB      turn its page\nF3       frame stats"
+		_pause.text = "HALDEN DC-3  ·  NIGHT SHIFT  ·  PAUSED\n\n%s\n\n\n%s" % ["press START to go back in" if pad.active else "click the hall to go back in", controls]
+		_pause.position = Vector2(maxf(60.0, win.x * 0.5 - _pause.size.x - 60.0), (win.y - _pause.size.y) * 0.5)
 	_turn.visible = touch.active and win.y > win.x
 	_ending_text.size = Vector2(minf(900.0, win.x - 160.0), win.y - 120.0)
 	_ending_text.position = Vector2(minf(120.0, win.x * 0.08), minf(110.0, win.y * 0.12))
@@ -269,7 +288,7 @@ func _update_hints(delta: float) -> void:
 	var show: bool = not _hints.is_empty() and started and not cine.playing and not terminal.is_open and not cctv.is_open and not paused
 	if show:
 		var h: Dictionary = _hints[0]
-		_hint.text = h["touch"] if touch.active else h["keys"]
+		_hint.text = h["touch"] if touch.active else (PAD_HINTS.get(h["id"], h["keys"]) if pad.active else h["keys"])
 		_hint_t += delta
 		if _hint_t > 1.5 and ((h["until"] as Callable).call() or _hint_t > float(h["secs"])):
 			_hints.pop_front()
@@ -288,6 +307,15 @@ func turned() -> float:
 
 # ---------------------------------------------------------------- input
 
+const PAD_HINTS := {
+	"crouch": "B   crouch.  Walk, do not jog.", "jog": "LB   jog", "torch": "X   torch",
+	"look": "RIGHT STICK   look around", "walk": "LEFT STICK   walk",
+	"use": "A   use what the dot is on.  Badge the reader beside the door.",
+	"pda": "Y   raise the handheld", "page": "RB   next page   ·   Y   put it away",
+	"pause": "START   pause and settings",
+}
+
+
 func _setup_input() -> void:
 	var keys := {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
@@ -303,9 +331,78 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = code as Key
 			InputMap.action_add_event(action, ev)
+	pad = Node.new()
+	pad.set_script(load("res://scripts/pad.gd"))
+	add_child(pad)
+	pad.setup(self)
+
+
+## A button on the pad. Most of them stand in for a key, so the rest of the game needs to
+## know nothing about pads; START, the d-pad in a console and pausing are its own.
+func _pad_button(b: int) -> void:
+	if loading or settings.calibrating():
+		return
+	var context := "play"
+	if _ending.visible:
+		context = "ending"
+	elif cine.playing:
+		context = "cine"
+	elif not started:
+		context = "title"
+	elif terminal.is_open:
+		context = "terminal"
+	elif cctv.is_open:
+		context = "cctv"
+	if context == "play" and (b == JOY_BUTTON_START or (paused and b == JOY_BUTTON_B)):
+		pad_paused = not paused
+		if pad_paused:
+			settings.focus_first.call_deferred()
+		return
+	if paused:
+		return
+	if context == "title" and not endings_seen.is_empty() and b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		_title_act = wrapi(_title_act + (1 if b in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT] else -1), 0, 6)
+		sound.play("tick", -12.0, 1.4)
+		return
+	if context == "title" and b == JOY_BUTTON_A and _title_act > 0:
+		begin(false, _title_act)
+		return
+	if context == "cine" and b == JOY_BUTTON_START:
+		cine.skip()
+		return
+	if context == "terminal":
+		match b:
+			JOY_BUTTON_DPAD_UP:
+				terminal.pad_move(-1)
+				return
+			JOY_BUTTON_DPAD_DOWN:
+				terminal.pad_move(1)
+				return
+			JOY_BUTTON_A:
+				terminal.pad_choose()
+				return
+	var code: int = pad.key_for(b, context)
+	if code == KEY_NONE:
+		return
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code as Key
+	ev.keycode = code as Key
+	ev.pressed = true
+	_synth = true
+	_unhandled_input(ev)
+	_synth = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _synth:
+		pad.notice(event)
+	var jb := event as InputEventJoypadButton
+	if jb != null:
+		if jb.pressed:
+			_pad_button(jb.button_index)
+		return
+	if event is InputEventJoypadMotion:
+		return
 	var key := event as InputEventKey
 	var pressed := key != null and key.pressed and not key.echo
 	var tap: bool = event is InputEventScreenTouch and event.pressed
@@ -330,6 +427,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			begin(false)
 		elif pressed and key.physical_keycode == KEY_C and story.has_save() > 0:
 			begin(true)
+		elif pressed and not endings_seen.is_empty() and key.physical_keycode >= KEY_1 and key.physical_keycode <= KEY_5:
+			begin(false, key.physical_keycode - KEY_1 + 1)
 		return
 	if pressed and terminal.is_open:
 		terminal.key(key)
@@ -388,6 +487,7 @@ func change_setting(what: String, dir: int) -> void:
 			_rows_saved = true
 			_fit_view()
 	_save_settings()
+	settings.refresh()
 
 
 ## Fullscreen is the browser's to give, and only on a touch or a key. The page does it
@@ -427,13 +527,31 @@ func ending_ready() -> bool:
 
 func _load_settings() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(SETTINGS_PATH) != OK:
-		return
-	player.sens = float(cf.get_value("s", "sens", 1.0))
-	sound.set_volume(float(cf.get_value("s", "volume", 0.8)))
-	if cf.has_section_key("s", "rows4"):
-		_rows_i = clampi(int(cf.get_value("s", "rows4", 3)), 0, PIXEL_ROWS.size() - 1)
-		_rows_saved = true
+	if cf.load(SETTINGS_PATH) == OK:
+		player.sens = float(cf.get_value("s", "sens", 1.0))
+		sound.set_volume(float(cf.get_value("s", "volume", 0.8)))
+		if cf.has_section_key("s", "rows4"):
+			_rows_i = clampi(int(cf.get_value("s", "rows4", 3)), 0, PIXEL_ROWS.size() - 1)
+			_rows_saved = true
+		gamma = float(cf.get_value("s", "gamma", 1.0))
+		invert = bool(cf.get_value("s", "invert", false))
+		fov = float(cf.get_value("s", "fov", 66.0))
+		captions = int(cf.get_value("s", "captions", 1))
+		calibrated = bool(cf.get_value("s", "calibrated", false))
+		for k: String in ["comply", "defy", "stay"]:
+			if bool(cf.get_value("seen", k, false)):
+				endings_seen[k] = true
+		for b: String in sound.BUSES:
+			sound.set_level(b, float(cf.get_value("bus", b, sound.levels[b])))
+	_apply_options()
+
+
+func _apply_options() -> void:
+	post_mat.set_shader_parameter("gamma", gamma)
+	player.invert = invert
+	player._fov0 = fov
+	cine.set_caption_scale([0.85, 1.0, 1.25, 1.5][clampi(captions, 0, 3)])
+	_toast.add_theme_font_size_override("font_size", int(round(15 * [0.85, 1.0, 1.25, 1.5][clampi(captions, 0, 3)])))
 
 
 func _save_settings() -> void:
@@ -442,7 +560,49 @@ func _save_settings() -> void:
 	cf.set_value("s", "volume", sound.volume)
 	if _rows_saved:
 		cf.set_value("s", "rows4", _rows_i)
+	cf.set_value("s", "gamma", gamma)
+	cf.set_value("s", "invert", invert)
+	cf.set_value("s", "fov", fov)
+	cf.set_value("s", "captions", captions)
+	cf.set_value("s", "calibrated", calibrated)
+	for k: String in endings_seen:
+		cf.set_value("seen", k, true)
+	for b: String in sound.BUSES:
+		cf.set_value("bus", b, sound.levels[b])
 	cf.save(SETTINGS_PATH)
+
+
+## The settings screen's values, by name.
+func get_option(id: String) -> float:
+	match id:
+		"gamma": return gamma
+		"sens": return player.sens
+		"invert": return 1.0 if invert else 0.0
+		"fov": return fov
+		"rows": return float(_rows_i + 1)
+		"captions": return float(captions)
+		"volume": return sound.volume
+		"calibrated": return 1.0 if calibrated else 0.0
+	return float(sound.levels.get(id, 1.0))
+
+
+func set_option(id: String, v: float) -> void:
+	match id:
+		"gamma": gamma = v
+		"sens": player.sens = v
+		"invert": invert = v > 0.5
+		"fov": fov = v
+		"rows":
+			_rows_i = clampi(int(v) - 1, 0, PIXEL_ROWS.size() - 1)
+			_rows_saved = true
+			_fit_view()
+		"captions": captions = int(v)
+		"volume": sound.set_volume(v)
+		"calibrated": calibrated = v > 0.5
+		_:
+			sound.set_level(id, v)
+	_apply_options()
+	_save_settings()
 
 
 # ---------------------------------------------------------------- loading and the title
@@ -481,8 +641,7 @@ func _warm_up() -> void:
 
 func _show_title() -> void:
 	# the title sits over a slow drift down Zone A
-	var n: int = story.has_save()
-	_title_info.text = "CLICK   begin the night shift" + ("\nC       continue · Act %d · %s" % [n, story.ACT_NAME[n]] if n > 0 else "")
+	_title_text()
 	_title.visible = true
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.coldAisleReady && window.coldAisleReady()", true)
@@ -495,20 +654,58 @@ func _show_title() -> void:
 		player.global_position = Vector3(0.0, 0.02, z)
 		if touch.active and not touch.title_choice:
 			_title_info.text = "TAP   to begin the night shift"
+		elif not touch.active:
+			_title_text()
 		await get_tree().process_frame
 
 
-func begin(resume: bool) -> void:
+func saw_ending(kind: String) -> void:
+	endings_seen[kind] = true
+	_save_settings()
+
+
+## The title's lines: how to begin, Continue when there is a checkpoint, and after the
+## first ending which endings you have had and a way to start at any act.
+func _title_text() -> void:
+	var n: int = story.has_save()
+	var t := ""
+	if pad.active:
+		t = "A       begin the night shift" if _title_act == 0 else "A       begin at Act %d · %s" % [_title_act, story.ACT_NAME[_title_act]]
+		if n > 0:
+			t += "\nX       continue · Act %d · %s" % [n, story.ACT_NAME[n]]
+		if not endings_seen.is_empty():
+			t += "\nD-PAD   choose an act"
+	else:
+		t = "CLICK   begin the night shift"
+		if n > 0:
+			t += "\nC       continue · Act %d · %s" % [n, story.ACT_NAME[n]]
+		if not endings_seen.is_empty():
+			t += "\n1 - 5   begin at an act"
+	if not endings_seen.is_empty():
+		var marks := []
+		for k: String in ["comply", "defy", "stay"]:
+			marks.append(("● " + k.to_upper()) if endings_seen.has(k) else "○ ?")
+		t += "\n\nENDINGS %d / 3   " % endings_seen.size() + "    ".join(marks)
+	if _title_info.text != t:
+		_title_info.text = t
+
+
+func begin(resume: bool, at_act := 0) -> void:
 	if not _title.visible:
 		return
 	_title.visible = false
 	touch.title_choice = false
+	if not calibrated and not test_mode:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		await settings.calibrate()
 	if not touch.active and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	sound.play("beep", -6.0)
 	await fade(1.0, 0.6)
 	if resume:
 		story.continue_game()
+	elif at_act > 0:
+		story.start_at(at_act)
 	else:
 		await cine.play(story.opening_shots())
 		story.new_game()
@@ -785,8 +982,11 @@ func _build_lens_and_hud() -> void:
 	_pause_bg.visible = false
 	_hud.add_child(_pause_bg)
 	_pause = _label(15, INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_anchor(_pause, Control.PRESET_CENTER, Vector2(0, 0))
 	_pause.visible = false
+	settings = Control.new()
+	settings.set_script(load("res://scripts/settings.gd"))
+	_hud.add_child(settings)
+	settings.build(self, _mono)
 
 	# title: the name and one line. The controls are taught in play.
 	_title = Control.new()
@@ -952,6 +1152,9 @@ func _shot(args: Dictionary) -> void:
 	test_mode = true
 	if args.has("title"):
 		test_mode = false
+		if args.has("seen"):
+			for k: String in String(args["seen"]).split(","):
+				endings_seen[k] = true
 		_show_title()
 		await get_tree().create_timer(3.0).timeout
 		get_viewport().get_texture().get_image().save_png(args["out"])
@@ -1017,6 +1220,18 @@ func _shot(args: Dictionary) -> void:
 		atmos.uncanny.force = args["uncanny"]
 	if args.has("spot"):
 		atmos.uncanny.force_spot = int(args["spot"])
+	if args.has("paused"):
+		# the pause screen and its settings, as a player sees them
+		test_mode = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if args.has("calibrate"):
+		settings.calibrate()
+	if args.has("caught"):
+		# the figure has you: the whole moment, as in play
+		await get_tree().create_timer(0.5).timeout
+		figure.active = true
+		figure.set_physics_process(true)
+		story.caught("figure")
 	if args.has("frames") and args.has("every"):
 		# a run of frames spaced out in time, standing still: to watch a hand move through a swipe
 		await get_tree().create_timer(float(args.get("wait", "0.5"))).timeout

@@ -9,6 +9,7 @@ var _title: Label
 var _body: RichTextLabel
 var _choices: Array = []     # [[label, Callable], ...]
 var _text := ""
+var _sel := 0                # the command a controller has picked out
 var _shown := 0.0
 var _on_close := Callable()
 
@@ -57,6 +58,7 @@ func show_screen(title: String, text: String, choices: Array = [], on_close := C
 	_title.text = title
 	_choices = choices
 	_text = text
+	_sel = 0
 	_shown = 0.0
 	if on_close.is_valid() or not is_open:
 		_on_close = on_close
@@ -68,9 +70,15 @@ func show_screen(title: String, text: String, choices: Array = [], on_close := C
 
 func _render() -> void:
 	var t := _text + "\n\n"
+	var pad: bool = game.pad.active
 	for i in _choices.size():
-		t += "[b]%d[/b]  %s\n" % [i + 1, _choices[i][0]]
-	if not game.touch.active:
+		if pad:
+			t += ("[color=#ffb347]›  %s[/color]\n" if i == _sel else "   %s\n") % _choices[i][0]
+		else:
+			t += "[b]%d[/b]  %s\n" % [i + 1, _choices[i][0]]
+	if pad:
+		t += "[color=#7f8791]%s[/color]" % ("\nA  run      B  unplug" if not _choices.is_empty() else "\nB  close")
+	elif not game.touch.active:
 		t += "[color=#7f8791]%s[/color]" % ("\nE  unplug" if not _choices.is_empty() else "\nE  close")
 	_body.text = t
 	_body.visible_characters = int(_shown)
@@ -135,3 +143,26 @@ func choose(i: int) -> void:
 
 func finish_typing() -> void:
 	_shown = 1e9
+
+
+# for a controller: the d-pad moves through the commands, A runs one
+func pad_move(dir: int) -> void:
+	if _choices.is_empty():
+		return
+	_sel = wrapi(_sel + dir, 0, _choices.size())
+	game.sound.play("tick", -14.0, 1.5)
+	var keep := _shown
+	_render()
+	_shown = keep
+	_body.visible_characters = int(_shown)
+
+
+func pad_choose() -> void:
+	if _shown < _body.get_total_character_count():
+		_shown = 1e9
+		return
+	if _choices.is_empty():
+		close()
+		return
+	game.sound.play("tick", -8.0, 1.3)
+	(_choices[_sel][1] as Callable).call()

@@ -33,9 +33,26 @@ var _breath_lv := 0.0
 var _fear := 0.0
 var _beat := 0.0
 var _t := 0.0
+## The score is sparse: two held layers under everything, which rise with the night
+## (`dread`) and with the thing in the hall (`fear`), and a few short stings.
+var dread := 0.0      # set by atmos.gd
+var _music_low: AudioStreamPlayer
+var _music_high: AudioStreamPlayer
+var _low_lv := 0.0
+var _high_lv := 0.0
+var _sting_quiet := 0.0   # stings do not pile up
+## Volumes the player sets, 0..1. The Master bus is `volume`; the others sit under it.
+const BUSES := ["Music", "Voice", "Effects", "Ambience"]
+var levels := {"Music": 0.8, "Voice": 1.0, "Effects": 1.0, "Ambience": 1.0}
 
 
 func _ready() -> void:
+	for b: String in BUSES:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
 	var dir := DirAccess.open("res://audio")
 	if dir:
 		for f in dir.get_files():
@@ -49,16 +66,23 @@ func _ready() -> void:
 	_deep = _looper("bed_deep")
 	_static = _looper("static")
 	_wrong = _looper("hum_wrong")
-	_breath = _looper("breath")
+	_breath = _looper("breath", "Effects")
+	_alarm.bus = "Effects"
+	_music_low = _looper("music_low", "Music")
+	_music_high = _looper("music_high", "Music")
 	for i in 10:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Effects"
 		add_child(p)
 		_pool.append(p)
 	set_volume(volume)
+	for b: String in BUSES:
+		set_level(b, levels[b])
 
 
-func _looper(name: String) -> AudioStreamPlayer:
+func _looper(name: String, bus := "Ambience") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = bus
 	if _streams.has(name):
 		var s: AudioStreamOggVorbis = _streams[name]
 		s.loop = true
@@ -73,6 +97,33 @@ func set_volume(v: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 
 
+func set_level(bus: String, v: float) -> void:
+	levels[bus] = clampf(v, 0.0, 1.0)
+	var i := AudioServer.get_bus_index(bus)
+	if i >= 0:
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(levels[bus], 0.0001)))
+		AudioServer.set_bus_mute(i, levels[bus] <= 0.0)
+
+
+## A short piece of score: `caught`, `reveal` (something seen that should not be there),
+## `hunt` (the thing in the hall has noticed you). A second sting soon after the first is
+## dropped, unless it is the one for being caught.
+func sting(kind: String) -> void:
+	if _sting_quiet > 0.0 and kind != "caught":
+		return
+	_sting_quiet = 9.0
+	if not _streams.has("sting_" + kind):
+		return
+	var p := _pool[_next]
+	_next = (_next + 1) % _pool.size()
+	p.stream = _streams["sting_" + kind]
+	p.volume_db = {"caught": 0.0, "reveal": -7.0, "hunt": -5.0}.get(kind, -6.0)
+	p.pitch_scale = 1.0
+	p.bus = "Music"
+	p.play()
+	p.finished.connect(func() -> void: p.bus = "Effects", CONNECT_ONE_SHOT)
+
+
 func play(name: String, db := 0.0, pitch := 1.0) -> void:
 	if not _streams.has(name):
 		return
@@ -81,6 +132,7 @@ func play(name: String, db := 0.0, pitch := 1.0) -> void:
 	p.stream = _streams[name]
 	p.volume_db = db
 	p.pitch_scale = pitch
+	p.bus = "Music" if name in ["swell", "chord"] else "Effects"
 	p.play()
 
 
@@ -133,6 +185,14 @@ func _process(delta: float) -> void:
 	if _fear > 0.06 and _beat <= 0.0:
 		_beat = 60.0 / (62.0 + 68.0 * _fear)
 		play("heart", -21.0 + 15.0 * _fear, 0.95 + 0.1 * _fear)
+	# the score
+	_sting_quiet = maxf(0.0, _sting_quiet - delta)
+	var low_want := 0.0 if silenced else clampf((dread - 0.08) / 0.6, 0.0, 1.0)
+	var high_want := clampf(maxf(_fear, (dread - 0.55) / 0.45 * 0.5), 0.0, 1.0) * (0.4 if silenced else 1.0)
+	_low_lv = move_toward(_low_lv, low_want, delta * 0.05)
+	_high_lv = move_toward(_high_lv, high_want, delta * (0.35 if high_want > _high_lv else 0.08))
+	_music(_music_low, _low_lv, -22.0, 12.0)
+	_music(_music_high, _high_lv, -30.0, 16.0)
 	# under the fans, the building itself: a low recorded tone in the big rooms, and now
 	# and then something metal moving a long way off
 	var big := _bed != "bed_room" and _bed != "" and not silenced
@@ -175,3 +235,12 @@ func _process(delta: float) -> void:
 		if not p.playing:
 			p.play()
 		p.volume_db = float(BED_DB[name]) + linear_to_db(lv)
+
+
+func _music(p: AudioStreamPlayer, lv: float, quiet: float, span: float) -> void:
+	if lv > 0.01:
+		if not p.playing and p.stream:
+			p.play(randf() * p.stream.get_length())
+		p.volume_db = quiet + span * lv
+	elif p.playing:
+		p.stop()

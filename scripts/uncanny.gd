@@ -56,8 +56,7 @@ func setup(a: Node3D) -> void:
 	var pale := StandardMaterial3D.new()
 	pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pale.albedo_color = Color(0.4, 0.5, 0.53)
-	for c in _below.get_children():
-		(c as MeshInstance3D).material_override = pale
+	_below.get_node("Body").paint(pale)
 	_below.scale = Vector3(1, -1, 1)   # it stands on the other side of the floor
 	add_child(_below)
 	_build_prints()
@@ -337,6 +336,8 @@ func _run_corridor(delta: float) -> void:
 		return
 	var at := _figure.position + Vector3(0, 1.4, 0)
 	if atmos._sees(at, 0.9, 40.0):
+		if _seen < 0.3 and _seen + delta >= 0.3:
+			game.sound.sting("reveal")
 		_seen += delta
 	elif _seen > 0.3 and not atmos._sees(at, 0.3, 60.0):
 		_end()

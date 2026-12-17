@@ -14,6 +14,7 @@ var camera: Camera3D
 var torch: SpotLight3D
 var frozen := false          # true while a console or the cameras hold your attention
 var sens := 1.0
+var invert := false          # look: pushing up looks down
 var target: Object = null    # the usable thing under the reticle, if any
 var jogging := false
 var crouching := false
@@ -101,7 +102,7 @@ func look(rel: Vector2) -> void:
 	if frozen:
 		return
 	rotate_y(-rel.x * MOUSE_SENS * sens)
-	_pitch = clampf(_pitch - rel.y * MOUSE_SENS * sens, -1.45, 1.45)
+	_pitch = clampf(_pitch - rel.y * MOUSE_SENS * sens * (-1.0 if invert else 1.0), -1.45, 1.45)
 
 
 func toggle_torch() -> void:

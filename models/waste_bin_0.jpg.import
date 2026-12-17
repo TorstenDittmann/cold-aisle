@@ -18,9 +18,9 @@ dest_files=["res://.godot/imported/waste_bin_0.jpg-74b27921289298f856399dd8d4baa
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
