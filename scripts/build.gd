@@ -276,26 +276,24 @@ const MODEL_TINT := {
 	"extinguisher": 0.42, "gas_cylinder": 0.42, "hose_reel": 0.4, "pressure_tank": 0.3, "toolbox": 0.3,
 	"fire_panel": 0.3, "epo_button": 0.42, "hi_vis_jacket": 0.5, "traffic_cone": 0.5, "wet_floor_sign": 0.5,
 	"pallet_truck": 0.5, "mop_bucket": 0.5,
-	"ups_cabinet": 0.42, "chiller_unit": 0.42, "crac_unit": 0.42, "electrical_cabinet": 0.42, "security_desk": 0.45,
+	"ups_cabinet": 0.42, "chiller_unit": 0.42, "crac_unit": 0.42, "electrical_cabinet": 0.42,
 	"drop_box": 0.42, "key_cabinet": 0.45, "lockers": 0.5, "power_panel": 0.45, "breaker_panel": 0.45,
 	"security_camera": 0.5, "gate_valve": 0.4, "wall_clock": 0.55, "first_aid_box": 0.5, "pallet_boxes": 0.5, "cardboard_boxes": 0.55, "water_cooler": 0.4, "vending_machine": 0.5,
 }
 ## Models of things made of flat sheet. As made, their faces are a little dented, which the light
 ## picks out; these are lit as the flat-sided boxes they are meant to be.
 const MODEL_BOXY := [
-	"security_desk", "ups_cabinet", "chiller_unit", "breaker_panel", "electrical_cabinet", "crac_unit", "power_panel",
+	"ups_cabinet", "chiller_unit", "breaker_panel", "electrical_cabinet", "crac_unit", "power_panel",
 	"first_aid_box", "key_cabinet", "drop_box", "lockers", "vending_machine", "notice_board", "flight_case",
 	"wooden_crate", "pallet_boxes", "cardboard_boxes", "fire_panel", "workbench", "wood_pallet", "tote", "toolbox",
 ]
 ## Wood came out orange. These are cooled and darkened to the building's own timber.
 const MODEL_WOOD := ["bench", "notice_board", "wooden_crate", "workbench", "wood_pallet", "cable_drum"]
-## Models made to fill an exact box (width, height, depth) whatever shape they came out. Keep
-## each box close to the model's own proportions: a box of another shape squashes or stretches
-## everything on the model's faces (a cooling unit drawn out to twice its width, a first-aid
-## cross pulled wide, the papers on the notice board squashed flat). A wide thing is made of
-## several, as the cooling units are.
+## Models made to fill an exact box (width, height, depth) whatever shape they came out. They
+## are not simply scaled to it, which squashes everything on them; see _fit_mesh. A thing much
+## wider than its model is made of several, as the cooling units are.
 const MODEL_FIT := {
-	"security_desk": Vector3(3.5, 0.8, 1.0), "ups_cabinet": Vector3(1.2, 2.0, 0.9), "chiller_unit": Vector3(2.8, 2.4, 2.6),
+	"ups_cabinet": Vector3(1.2, 2.0, 0.9), "chiller_unit": Vector3(2.8, 2.4, 2.6),
 	"breaker_panel": Vector3(2.0, 1.5, 0.1), "electrical_cabinet": Vector3(1.0, 2.0, 0.46), "crac_unit": Vector3(1.15, 2.1, 0.8),
 	"power_panel": Vector3(0.42, 0.62, 0.09), "bench": Vector3(1.7, 1.6, 0.45), "notice_board": Vector3(1.1, 1.04, 0.04),
 	"workbench": Vector3(2.0, 0.92, 0.75), "first_aid_box": Vector3(0.3, 0.36, 0.11), "key_cabinet": Vector3(0.42, 0.4, 0.1),
@@ -334,10 +332,15 @@ func _model(id: String) -> Dictionary:
 		xf = n.transform * xf
 		n = n.get_parent() as Node3D
 	xf = Transform3D(Basis(Vector3.UP, float(MODEL_TURN.get(id, 0.0))).scaled(MODEL_STRETCH.get(id, Vector3.ONE)), Vector3.ZERO) * xf
-	var bounds: AABB = xf * mi.mesh.get_aabb()
+	var mesh: Mesh = mi.mesh.duplicate()
+	if MODEL_FIT.has(id):
+		# reshaped in its own vertices (see _fit_mesh), so the instance scale stays even
+		mesh = _fit_mesh(mesh, xf, MODEL_FIT[id])
+		xf = Transform3D()
+	var bounds: AABB = xf * mesh.get_aabb()
 	var k := Vector3.ONE * (float(MODEL_H.get(id, 1.0)) / bounds.size.y)
 	if MODEL_FIT.has(id):
-		k = (MODEL_FIT[id] as Vector3) / bounds.size
+		k = (MODEL_FIT[id] as Vector3) / bounds.size   # within a hair of even, after _fit_mesh
 	var c := bounds.get_center()
 	var base := Transform3D(Basis.from_scale(k), -Vector3(c.x, bounds.position.y, c.z) * k) * xf
 	var m := (mi.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -354,7 +357,6 @@ func _model(id: String) -> Dictionary:
 		m.emission = Color.BLACK
 		m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
 		m.emission_energy_multiplier = float(MODEL_GLOW[id])
-	var mesh: Mesh = mi.mesh.duplicate()
 	if id in MODEL_BOXY:
 		var arrays := mesh.surface_get_arrays(0)
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -378,6 +380,92 @@ func _model(id: String) -> Dictionary:
 	if OS.has_environment("MODEL_SIZES"):
 		print("MODEL %-18s %.2f wide  %.2f high  %.2f deep" % [id, bounds.size.x * k.x, bounds.size.y * k.y, bounds.size.z * k.z])
 	return _models[id]
+
+
+## A model brought to the proportions of the box `fit` (width, height, depth) without squashing
+## what is on it. Scaling a model unevenly squashes every handle, panel, fan and bevel on it the
+## same way: a desk drawn out to twice its length has lumpy, smeared edges. Instead the model is
+## scaled evenly, and the difference in each direction is taken up by a band across the model
+## where it has the fewest vertices, which is where it is plain flat panel: the band is
+## lengthened or shortened, and everything either side of it keeps its shape.
+func _fit_mesh(src: Mesh, xf: Transform3D, fit: Vector3) -> ArrayMesh:
+	var arrays := src.surface_get_arrays(0)
+	var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var nb := xf.basis.inverse().transposed()
+	for i in vs.size():
+		vs[i] = xf * vs[i]
+		ns[i] = (nb * ns[i]).normalized()
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for v in vs:
+		lo = lo.min(v)
+		hi = hi.max(v)
+	var size := hi - lo
+	# the even scale: the middle one of the three the box asks for
+	var r := [fit.x / size.x, fit.y / size.y, fit.z / size.z]
+	var rs := r.duplicate()
+	rs.sort()
+	var even: float = rs[1]
+	for ax in 3:
+		var want: float = size[ax] * float(r[ax]) / even   # length along this axis, before the even scale
+		if absf(want / size[ax] - 1.0) < 0.06:
+			continue
+		var band := _plain_band(vs, ax, lo[ax], hi[ax])
+		var a: float = band.x
+		var b: float = band.y
+		var w := b - a
+		var nw := w + (want - size[ax])
+		if nw < w * 0.15:
+			# not enough plain panel to take it up: squeeze the whole length evenly
+			a = lo[ax]
+			b = hi[ax]
+			w = size[ax]
+			nw = want
+		var f := nw / w
+		for i in vs.size():
+			var v := vs[i]
+			var x: float = v[ax]
+			if x >= b:
+				v[ax] = x + (nw - w)
+			elif x > a:
+				v[ax] = a + (x - a) * f
+				var nn := ns[i]
+				nn[ax] /= f
+				ns[i] = nn.normalized()
+			vs[i] = v
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+
+## The widest stretch along `ax`, in the middle four fifths of the model, crossed by the fewest
+## vertices: [start, end].
+func _plain_band(vs: PackedVector3Array, ax: int, lo: float, hi: float) -> Vector2:
+	const BINS := 60
+	var count := PackedInt32Array()
+	count.resize(BINS)
+	for v in vs:
+		count[clampi(int((v[ax] - lo) / (hi - lo) * BINS), 0, BINS - 1)] += 1
+	var first := int(BINS * 0.1)
+	var last := int(BINS * 0.9)
+	var quiet := INF
+	for q in range(first, last):
+		quiet = minf(quiet, count[q])
+	# a bin counts as plain if it holds few more vertices than the quietest one
+	var limit := quiet * 2.0 + vs.size() * 0.002
+	var best := Vector2i(first, first)
+	var run := first
+	for q in range(first, last + 1):
+		if q == last or count[q] > limit:
+			if q - run > best.y - best.x:
+				best = Vector2i(run, q)
+			run = q + 1
+	var step := (hi - lo) / BINS
+	return Vector2(lo + best.x * step, lo + best.y * step)
 
 
 ## One model standing at `pos`, turned by `yaw`. Reflected in the floor unless `small`.
@@ -738,7 +826,14 @@ func _build_small_rooms() -> void:
 	var sec: Room = rooms["security"]
 	_plain(sec)
 	lamp(sec, 5.0, -8.6, 4.0, 8.0)
-	model(sec, "security_desk", Vector3(5.0, 0, -11.18))
+	# the desk itself: a plain steel counter with a laminate top. (The made model of it had a
+	# dented, wavy top edge that no scaling could straighten, and it was half the length.)
+	var desk_c := Vector3(5.0, 0, -11.18)
+	box(sec, desk_c + Vector3(0, 0.42, 0), Vector3(3.3, 0.68, 0.84), mat(Color(0.2, 0.21, 0.225), 0.55, 0.35))
+	box(sec, desk_c + Vector3(0, 0.04, -0.03), Vector3(3.24, 0.08, 0.76), _dark_mat)
+	box(sec, desk_c + Vector3(0, 0.78, 0.04), Vector3(3.5, 0.04, 1.0), mat(Color(0.3, 0.31, 0.32), 0.45))
+	for sx: float in [-0.55, 0.55]:
+		prop(sec, desk_c + Vector3(sx, 0.42, 0.421), Vector3(0.008, 0.64, 0.004), _dark_mat)
 	solid(Vector3(5.0, 0.38, -11.2), Vector3(3.3, 0.76, 0.84))
 	pass
 	# the chair, pushed back as if someone has just got up
