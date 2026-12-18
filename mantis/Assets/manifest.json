@@ -52,5 +52,8 @@
     "wood_pallet": "models/wood_pallet.glb",
     "wooden_crate": "models/wooden_crate.glb",
     "workbench": "models/workbench.glb"
+  },
+  "surfaces": {
+    "front": "Prepared/c88456f06362827332abaa6fd8fc20543857244d33444b9be7d0ef50b5b0df1a.surface"
   }
 }

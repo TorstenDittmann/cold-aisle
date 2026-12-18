@@ -323,7 +323,8 @@ public sealed partial class ProjectGame
     {
         if (!_cctvOpen) return false;
         _uncFigAt = OnCamera[_air.Next(OnCamera.Length)];
-        var (eye, _) = World.Cameras[_cctvCam % World.Cameras.Count];
+        // it stands facing the nearest camera on the wall
+        var eye = World.Cameras.MinBy(c => Vector3.DistanceSquared(c.Eye, _uncFigAt)).Eye;
         _uncFigYaw = FaceYaw(_uncFigAt, eye);
         _uncFigOn = true;
         return true;

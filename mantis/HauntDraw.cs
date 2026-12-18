@@ -18,9 +18,11 @@ public sealed class AirArt
     public Mesh Steam { get; }
     public Mesh Print { get; }
     public Mesh Below { get; }
-    public Mesh DeadFront { get; }
-    public Mesh Activity { get; }
-    public Mesh[] Faults { get; } = new Mesh[4];
+    public SurfaceShader Front { get; }
+    public ShaderMaterial FrontBase { get; }
+    public Vertex[] FrontVertices { get; }
+    public uint[] FrontIndices { get; } = [0, 2, 1, 0, 3, 2];
+    public Vector2[] FrontUv { get; }
 
     public AirArt()
     {
@@ -38,14 +40,12 @@ public sealed class AirArt
         Steam = Quad(new(new Vector4(Lin3(.7f, .85f, .88f) * .25f, 1), 0, 1, Lin3(.5f, .7f, .72f) * .006f), Textures.Steam(), RenderPass.Transparent);
         Print = Quad(new(Lin(.42f, .47f, .48f), 0, .2f, default), Textures.Print(), RenderPass.Transparent);
         Below = Quad(new(new(0, 0, 0, 1), 0, 1, Lin3(.4f, .5f, .53f) * .35f), Textures.Reflection(), RenderPass.Transparent);
-        Activity = Plain(new(0, 0, 0, 1), .5f, 0, Lin3(.5f, .75f, 1) * 1.6f);
-        for (int i = 0; i < Faults.Length; i++)
-        {
-            float u = i / (Faults.Length - 1f);
-            Faults[i] = Plain(new(0, 0, 0, 1), .5f, 0, Vector3.Lerp(Lin3(1, .55f, .1f), Lin3(1, .1f, .04f), u) * (2.4f + 2 * u));
-        }
-        var front = Textures.For(Tex.Front0);
-        DeadFront = Quad(new(Vector4.One, .2f, .45f, default), new(front.Base), RenderPass.Color);
+        // the rack fronts: a quad per rack, every light on it drawn by Art/front.glsl
+        Front = Assets.Load(typeof(AirArt).Assembly).Surface("front");
+        FrontBase = Front.CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f, default));
+        Vertex V(float x, float y, float u, float v) => new(new(x, y, 0), Vector3.UnitZ, Vector4.One, new(u, v));
+        FrontVertices = [V(-.5f, .5f, 0, 0), V(.5f, .5f, 1, 0), V(.5f, -.5f, 1, 1), V(-.5f, -.5f, 0, 1)];
+        FrontUv = FrontVertices.Select(v => v.UV).ToArray();
     }
 
     private static Mesh Plain(Vector4 colour, float rough, float metal, Vector3 emit)
@@ -106,29 +106,8 @@ public sealed partial class ProjectGame
         _airParts.Clear();
         bool here = !_cctvOpen;
 
-        // racks that have stopped: the same fronts with every light on them dead
         if (_inHall)
         {
-            void Dead(Vector2 p, float r)
-            {
-                var (h, a, cx, _, _) = NearestAisle(p.X);
-                if (Abs(p.X - cx) > 2) return;
-                float side = Sign(p.X - cx);
-                int i0 = Math.Max(0, (int)Floor((p.Y - r) / RackW)), i1 = Math.Min(Air.Count(h, a) - 1, (int)Floor((p.Y + r) / RackW));
-                for (int i = i0; i <= i1; i++)
-                {
-                    if (i is >= Gap0 and <= Gap1) continue;
-                    float z = (i + .5f) * RackW;
-                    if (Abs(z - p.Y) > r) continue;
-                    _airParts.Add(At(CreateScale(RackW, RackH, 1) * CreateRotationY(-side * PI / 2) * CreateTranslation(cx + side * (FrontX - .036f), RackH / 2, z)));
-                }
-            }
-            foreach (var (p, r, onset) in Air.Zones)
-                if (ZoneStrength(onset) > .5f && Vector2.Distance(p, new(eye.X, eye.Z)) < 45) Dead(p, r * .75f);
-            if (_dyn.W > .5f) Dead(new(_dyn.X, _dyn.Y), _dyn.Z);
-            Add(scene, air.DeadFront);
-            RackLights(scene, air, eye, t);
-
             // rack doors that are not where you left them
             foreach (var d in _rackDoors)
             {
@@ -227,45 +206,37 @@ public sealed partial class ProjectGame
         if (_uncFigOn && (here || _unc == "screen")) DrawFigure(scene, art, _uncFigAt, FacingEye(_uncFigAt, eye), 0, 0, 0, 0, 0, 0);
     }
 
+    private readonly List<Instance> _frontsNow = [];
+    private ShaderMaterial? _frontMat;
+    private Mesh? _frontMesh;
+    private (Vector4, Vector4, Vector4, Vector4) _frontSent;
+
     /// <summary>
-    /// The lights on the racks near you that a painted front cannot do: blue activity lights that
-    /// blink, each at its own pace, and fault lights that come on as the night goes wrong, amber
-    /// at first, then red, then beating.
+    /// Every rack front, through the front surface shader: each rack its own number, the hall's
+    /// power and the teal bar in the instance, and what atmos.gd sends to every front (the two
+    /// nearest dead patches and the one under you, the hall's unrest and the story's pulse).
     /// </summary>
-    private void RackLights(Scene scene, AirArt air, Vector3 eye, float t)
+    private void DrawFronts(Scene scene, Vector3 eye)
     {
-        float unrest = Smooth(.15f, .9f, _dread);
-        int fault = Math.Clamp((int)(unrest * air.Faults.Length), 0, air.Faults.Length - 1);
-        var faults = new List<Instance>();
-        var fronts = World.Fronts;
-        for (int r = 0; r < fronts.Count; r++)
+        var air = TheAir;
+        _frontsNow.Clear();
+        foreach (var (m, rid, hallB, cage) in World.Fronts)
         {
-            var (m, tex, hallB) = fronts[r];
-            var at = m.Translation;
-            float dx = at.X - eye.X, dz = at.Z - eye.Z;
-            if (dx * dx + dz * dz > 11 * 11) continue;
-            if (!RoomLit(hallB ? "hall_b" : "hall_a") && _hallDead[hallB ? 1 : 0]) continue;
-            // a rack among the dead ones shows nothing
-            if (Deadness(new(at.X, at.Z)) > .5f) continue;
-            var (activity, rows) = Textures.FrontLights(tex);
-            float rid = r * 1.37f + 1;
-            Matrix4x4 Led(int x, int y) => CreateScale(2f / Textures.FrontW, 1f / Textures.FrontH, .004f)
-                * CreateTranslation((x + 1f) / Textures.FrontW - .5f, .5f - (y + .5f) / Textures.FrontH, .002f) * m;
-            for (int i = 0; i < activity.Length; i++)
-            {
-                var (x, y) = activity[i];
-                float hr = H(y * 7.3f + rid * 13.1f);
-                if (H(y + rid * 3 + Floor(t * (3 + 9 * hr))) > .5f) _airParts.Add(At(Led(x, y)));
-            }
-            foreach (int y in rows)
-            {
-                if (H(y * 3.7f + rid * 5.3f) < .985f - .13f * unrest) continue;
-                bool beat = unrest < .5f || (t * .9f + H(rid)) % 1 < .5f;
-                if (beat) faults.Add(At(Led(9, y)));
-            }
+            float power = _hallDead[hallB ? 1 : 0] ? 0 : 1;
+            _frontsNow.Add(new(m, new(rid, hallB ? power : 0, cage ? 1 : 0, power)));
         }
-        Add(scene, air.Activity);
-        if (faults.Count > 0) scene.Batches.Add(new(air.Faults[fault], faults.ToArray()) { Passes = RenderPass.Color });
+        var here = new Vector2(eye.X, eye.Z);
+        var live = Air.Zones.Where(z => ZoneStrength(z.Onset) > 0).OrderBy(z => Vector2.Distance(z.P, here)).Take(2).ToList();
+        Vector4 Dead(int i) => i < live.Count ? new(live[i].P.X, live[i].P.Y, live[i].R, ZoneStrength(live[i].Onset)) : new(0, 0, 1, 0);
+        var hall = new Vector4(Smooth(.15f, .9f, _dread), _pulseZ, _pulseGain, 2.2f);
+        var sent = (Dead(0), Dead(1), _dyn, hall);
+        if (_frontMesh == null || sent != _frontSent)
+        {
+            _frontSent = sent;
+            _frontMat = air.FrontBase.With("dead0", sent.Item1).With("dead1", sent.Item2).With("dead2", sent.Item3).With("hall", hall);
+            _frontMesh = new Mesh(air.FrontVertices, air.FrontIndices) { Shading = _frontMat, Uv1 = air.FrontUv };
+        }
+        scene.Batches.Add(new(_frontMesh, _frontsNow.ToArray()) { Passes = RenderPass.Color });
     }
 
     /// <summary>The figure's yaw that turns its face to the eye: it faces -Z at yaw 0.</summary>

@@ -967,7 +967,7 @@ public sealed partial class ProjectGame
         yield return W.Real(1.6f);
         _cctvStatic = 1;
         _cctvTag = "SIGNAL LOST";
-        if (_cctvOpen) Sfx("static", -6);
+        _staticOn = _cctvOpen;
         _twinOn = false;
         Ops("No. There is nobody else badged in tonight. Why do you ask?");
         yield return W.Real(2.5f);

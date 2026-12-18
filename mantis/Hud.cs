@@ -19,12 +19,8 @@ public sealed partial class ProjectGame
         var g = _glass;
         g.Begin(aspect);
         float w = g.Width, h = Glass.Height;
-        // the lens: darker at its edges as the night goes on, and a fine grain over everything
-        if (!_cctvOpen && (_started || _cine.Playing))
-        {
-            g.Vignette(.42f + .2f * _dread);
-            FilmGrain(g, w, h, .05f + .05f * _dread);
-        }
+        // a fine grain over everything; the scene's lens darkens the edges (see Lens)
+        if (!_cctvOpen && (_started || _cine.Playing)) FilmGrain(g, w, h, .05f + .05f * _dread);
 
         if (_cctvOpen) Cctv(g, w, h);
         bool play = !_cine.Playing && _endingLines == null && _started;
@@ -345,18 +341,5 @@ public sealed partial class ProjectGame
         g.Run(x + 20, y + th - 26, "W/S choose   E run   Q close", 12, A(Dim, .9f));
     }
 
-    private void Cctv(Glass g, float w, float h)
-    {
-        // a cheap camera: scan lines, a vignette of black at the edges, and the burnt-in text
-        for (float y = 0; y < h; y += 4) g.Rect(0, y, w, 1.4f, new(0, 0, 0, .28f));
-        g.Rect(0, 0, w, 22, new(0, 0, 0, .5f));
-        g.Rect(0, h - 22, w, 22, new(0, 0, 0, .5f));
-        string label = $"CAM {_cctvCam + 1:00}   {Clock(_clock)}";
-        g.Run(30, 34, label, 18, new(.9f, .95f, .9f, .9f));
-        if (_tick / 30 % 2 == 0) g.Rect(w - 64, 40, 12, 12, RedInk);
-        g.Run(w - 46, 36, "REC", 16, new(.9f, .95f, .9f, .9f));
-        if (_cctvTag != "") g.Text(w / 2, h / 2 - 20, _cctvTag, 24, AmberInk, 0, .5f);
-        if (_cctvStatic > 0) Grain(g, w, h, Math.Min(1, _cctvStatic * 4));
-        if (!_twinOn) g.Text(w / 2, h - 50, "[color=#7f8791]A/D  camera     E  stop watching[/color]", 13, Ink, 0, .5f);
-    }
+    private void Cctv(Glass g, float w, float h) => WallText(g, w, h);
 }

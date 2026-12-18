@@ -18,7 +18,7 @@ public sealed partial class ProjectGame
     private string _toast = "", _notify = "", _banner = "", _card = "";
     private float _toastT, _notifyT, _cardT, _fade, _fadeTarget, _fadeSpeed, _lid, _cellsShown, _goalT;
     private bool _handheldUp, _alarm, _silenced, _cctvOpen, _twinOn;
-    private int _page, _cctvCam;
+    private int _page, _cctvCam, _cctvOpenedAt;
     private float _cctvStatic, _twinLook;
     private Vector3 _twinPos;
     private string _cctvTag = "";
@@ -158,6 +158,7 @@ public sealed partial class ProjectGame
     private void OpenCctv(int cam = 0)
     {
         _cctvOpen = true;
+        _cctvOpenedAt = _tick;
         _cctvCam = cam;
         _cctvStatic = 0;
         _cctvTag = "";
@@ -171,6 +172,7 @@ public sealed partial class ProjectGame
         _cctvOpen = false;
         _frozen = false;
         _cctvStatic = 0;
+        _staticOn = false;
         OnCctvClosed();
     }
 
@@ -237,15 +239,7 @@ public sealed partial class ProjectGame
         }
         else if (_cctvOpen && Controllable)
         {
-            float moveX = (float)command.MoveX;
-            if (Abs(moveX) > .5f && Abs(_moveXWas) <= .5f && !_twinOn)
-            {
-                _cctvCam = (_cctvCam + (moveX > 0 ? 1 : World.Cameras.Count - 1)) % World.Cameras.Count;
-                _cctvStatic = .25f;
-                Sfx("click_m", -12);
-            }
             if ((pressed & (Use | Fire | Inventory | Crouch | Jump)) != 0) CloseCctv();
-            _moveXWas = moveX;
         }
         _moveYWas = moveY;
 

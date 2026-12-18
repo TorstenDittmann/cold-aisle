@@ -333,7 +333,7 @@ public sealed partial class ProjectGame : CommandGame
     {
         bool perforated = _room.StartsWith("hall_");
         string name = perforated ? $"step_p{_rng.Next(3)}" : $"step_s{_rng.Next(5)}";
-        Sfx(name, _crouch ? -14 : _jog ? -4 : -9);
+        Sfx(name, _jog ? -4 : _crouch ? -22 : -12, pitch: .94f + _ear.NextSingle() * .12f);
         OnStep();
     }
 

@@ -48,7 +48,13 @@ public sealed class Building
     public List<LightSource> Lights { get; } = [];
     public List<Strip> Strips { get; } = [];
     /// <summary>Every rack front in the halls, for the lights on them that blink.</summary>
-    public List<(Matrix4x4 World, Tex Tex, bool HallB)> Fronts { get; } = [];
+    public List<(Matrix4x4 World, float Rid, bool HallB, bool Cage)> Fronts { get; } = [];
+
+    /// <summary>A rack front, drawn by the front surface shader (Art/front.glsl). Its number comes
+    /// from where it stands, plus a seed per aisle, as rack_front.gdshader works it out.</summary>
+    private void RackFront(Vector3 at, float yaw, float seed, bool hallB, bool cage) =>
+        Fronts.Add((CreateScale(RackW, RackH, 1) * CreateRotationY(yaw) * CreateTranslation(at),
+            MathF.Floor(at.Z / .62f) + MathF.Floor(at.X * 2) * 17 + 1 + seed, hallB, cage));
     public List<Piece> Pieces { get; } = [];
     public List<Label> Labels { get; } = [];
     public List<(Vector3 A, Vector3 B)> Fibre { get; } = [];
@@ -678,10 +684,9 @@ public sealed class Building
                 }
                 var turn = CreateRotationY(skew);
                 Box(new(cx + side * (RowX + back), RackH / 2, z), new(RackD, RackH, RackW - .012f), body, turn);
-                var front = Front(jig.Next(4), isB);
+                jig.Next(4);   // the painted front this once chose; kept so the jig stays the same
                 var at = new Vector3(cx + side * (FrontX - .008f + back), RackH / 2, z);
-                Plate(at, new(RackW, RackH), front, -side * PI / 2 + skew);
-                Fronts.Add((CreateScale(RackW, RackH, 1) * CreateRotationY(-side * PI / 2 + skew) * CreateTranslation(at), front.Tex, isB));
+                RackFront(at, -side * PI / 2 + skew, a * 97 + (isB ? 500 : 0), isB, false);
                 if (story && i % 4 == 2 || !story && i % 10 == 2 || story && !isB && i == 7)
                 {
                     char letter = RowLetter(a, side);
@@ -773,8 +778,7 @@ public sealed class Building
         Text("7", new(gx - 1.4f, 2.3f, z0 - .03f), PI, .003f, Lin3(.3f, .32f, .34f));
         // eight racks along the east wall, every light on them teal
         for (int i = 0; i < 8; i++)
-            Plate(new(x1 - RackD - .004f, RackH / 2, z0 + 1.8f + i * RackW), new(RackW, RackH),
-                new(Vector4.One, .45f, .2f, Vector3.One * 1.6f, Tex.FrontCage), -PI / 2);
+            RackFront(new(x1 - RackD - .004f, RackH / 2, z0 + 1.8f + i * RackW), -PI / 2, 777, true, true);
         Block(new(x1 - RackD / 2, RackH / 2, z0 + 1.8f + 3.5f * RackW), new(RackD, RackH, 8 * RackW), Mat(.06f, .06f, .065f, .55f, .3f));
         // the console, and the chair in front of it
         float cz = ConsoleZ;

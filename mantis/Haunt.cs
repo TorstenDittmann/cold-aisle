@@ -119,8 +119,9 @@ public sealed partial class ProjectGame
     private readonly (long Key, Vector3 P, float Drop, float Ph, float Amp)[] _cables = new (long, Vector3, float, float, float)[6];
     private readonly (long Key, Vector3 P, float Side)[] _rackDoors = new (long, Vector3, float)[2];
     private readonly Dictionary<long, float> _rackDoorAngle = [];
-    private readonly (long Key, Vector3 At, float T)[] _hums = new (long, Vector3, float)[4];
-    private float _buzzT, _hissT;
+    private readonly (long Key, Vector3 At, float Lv)[] _hums = new (long, Vector3, float)[4];
+    private Vector3? _buzzAt, _hissAt;
+    private float _buzzDb;
 
     // someone keeping pace behind the racks, and someone at the end of the aisle
     private bool _pacing;
@@ -165,7 +166,8 @@ public sealed partial class ProjectGame
         for (int i = 0; i < _rackDoors.Length; i++) _rackDoors[i] = (-1, default, 1);
         _rackDoorAngle.Clear();
         for (int i = 0; i < _hums.Length; i++) _hums[i] = (-1, default, 0);
-        _buzzT = _hissT = 0;
+        _buzzAt = _hissAt = null;
+        _buzzDb = 0;
         _pacing = false;
         ResetUncanny();
     }
@@ -342,12 +344,12 @@ public sealed partial class ProjectGame
                 nearest = i;
             }
         }
-        _buzzT -= Dt;
-        if (nearest >= 0 && !_silenced && _inHall && _buzzT <= 0)
+        _buzzAt = null;
+        if (nearest >= 0 && !_silenced && _inHall)
         {
             var s = World.Strips[nearest];
-            _buzzT = Sounds.Seconds("buzz") - Dt;
-            Sfx("buzz", StripGain(nearest) > .5f ? -11 : -30, new(s.X, 3.1f, s.Z), 2, 14, AudioGroup.Ambience);
+            _buzzAt = new(s.X, 3.1f, s.Z);
+            _buzzDb = StripGain(nearest) > .5f ? -11 : -30;
         }
     }
 
@@ -474,13 +476,7 @@ public sealed partial class ProjectGame
         }
         near.Sort((p, q) => p.D.CompareTo(q.D));
         for (int k = 0; k < Math.Min(_steamOn.Length, near.Count); k++) _steamOn[k] = near[k].I;
-        _hissT -= .2f;
-        if (near.Count > 0 && near[0].D < 9 && !_silenced && _hissT <= 0)
-        {
-            _hissT = Sounds.Seconds("hiss") - .2f;
-            Sfx("hiss", -15, Air.Steam[near[0].I].P + new Vector3(0, .2f, 0), 1.6f, 9, AudioGroup.Ambience);
-        }
-        else if (near.Count == 0 || near[0].D >= 9) _hissT = 0;
+        _hissAt = near.Count > 0 && near[0].D < 9 && !_silenced ? Air.Steam[near[0].I].P + new Vector3(0, .2f, 0) : null;
     }
 
     /// <summary>Where cable hangs: fixed places worked out from the aisle and how far along it you are.</summary>
@@ -644,7 +640,7 @@ public sealed partial class ProjectGame
             int i = free[^1];
             free.RemoveAt(free.Count - 1);
             // a new bank starts part way into its loop, so the four never beat together
-            _hums[i] = (key, p, H(key) * 3);
+            _hums[i] = (key, p, 0);
         }
     }
 
@@ -653,19 +649,28 @@ public sealed partial class ProjectGame
         float power = _silenced ? 0 : 1 - _duck;
         for (int i = 0; i < _hums.Length; i++)
         {
-            var (key, at, t) = _hums[i];
-            if (key < 0 || !_inHall) continue;
-            t -= Dt;
-            if (t <= 0)
-            {
-                float lv = power * (1 - Deadness(new(at.X, at.Z)));
-                string clip = $"fan{key % 2}";
-                t = Sounds.Seconds(clip) - Dt;
-                if (lv > .002f) Sfx(clip, -8 + 20 * Log10(lv), at, 2.6f, 15, AudioGroup.Ambience);
-            }
-            _hums[i].T = t;
+            var (key, at, lv) = _hums[i];
+            float want = key >= 0 && _inHall ? power * (1 - Deadness(new(at.X, at.Z))) : 0;
+            _hums[i].Lv = Toward(lv, want, Dt * 1.5f);
         }
     }
+
+    /// <summary>The air's loops: the fan banks near you, a dying strip's buzz and the steam's hiss.</summary>
+    private void AirLoops(AudioLoops loops)
+    {
+        for (int i = 0; i < _hums.Length; i++)
+        {
+            var (key, at, lv) = _hums[i];
+            if (key < 0 || lv <= .002f || Sounds.Clip($"fan{i % 2}") is not { } fan) continue;
+            Keep(loops, HumKeys[i], new(fan, at, Amp(-8) * lv, 2.6f, 15, AudioGroup.Ambience, .9f + .2f * H(key)));
+        }
+        if (_buzzAt is { } b && Sounds.Clip("buzz") is { } buzz)
+            Keep(loops, "buzz", new(buzz, b, Amp(_buzzDb), 2, 14, AudioGroup.Ambience));
+        if (_hissAt is { } h && Sounds.Clip("hiss") is { } hiss)
+            Keep(loops, "hiss", new(hiss, h, Amp(-15), 1.6f, 9, AudioGroup.Ambience));
+    }
+
+    private static readonly string[] HumKeys = ["hum0", "hum1", "hum2", "hum3"];
 
     /// <summary>Relays, a long way off, in ones and threes.</summary>
     private void RunRelays()

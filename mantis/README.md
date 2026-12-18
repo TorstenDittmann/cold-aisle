@@ -13,7 +13,7 @@ replayed exactly, stopped at any tick and inspected as JSON, and checked without
 
 ## Run it
 
-You need .NET 10 and a checkout of Mantis. Point `MANTIS_ROOT` at it:
+You need .NET 10 and a checkout of Mantis at `v0.4.0-beta.3` or later. Point `MANTIS_ROOT` at it:
 
 ```sh
 export MANTIS_ROOT=~/src/mantis
@@ -77,20 +77,34 @@ Assets come from the Godot project: `tools/convert_models.py` bakes the GLB mode
 fits and tints, `tools/convert_audio.sh` turns the Ogg files into 24 kHz IMA ADPCM WAV, and
 `tools/font_atlas.py` bakes IBM Plex Mono into `Assets/ui/font.png`.
 
+## The rack fronts
+
+Every rack front is one quad, and every light on it is drawn by
+[`tools/front/front.glsl`](tools/front/front.glsl), a Mantis surface shader ported from
+`shaders/rack_front.gdshader`: servers, blanking panels, patch panels, the perforated door, the tags,
+the fault lights that multiply and redden as the night goes wrong, the racks that go dark and the
+teal bar with its pulse in Zone B. It is compiled into `Assets/Prepared/` and listed in the
+hand-written `Assets/manifest.json`. After changing it, run (with `glslangValidator` and
+`spirv-cross` on `PATH`):
+
+```sh
+tools/front/prepare.sh
+```
+
 ## Where it still differs from Godot
 
 Everything the game decides is ported: the story, the figure, the air (`atmos.gd`), the things
-that should not be there (`uncanny.gd`) and the hands (`hands.gd`), with the same timings. What is
-left is what the engine cannot draw or play yet, and is being added to Mantis:
+that should not be there (`uncanny.gd`) and the hands (`hands.gd`), with the same timings. Every
+lamp, strip and red light is its own light, the air has Godot's fog, the camera wall shows six live
+views, and the beds, the hum, the breath and the score are loops that fade and bend as in
+`sound.gd`. What is left:
 
-- Four local lights at a time: the torch, a fill light in the big rooms, and the nearest few
-  fittings, strips or red lamps. A chair or a figure under a strip further off can sit in the dark.
-- No fog and no screen pass, so no haze in the lit air and no pixel lens. The lens is approximated
-  on the glass: a vignette that deepens with the night, and film grain. The colour grade, the
-  dither and the fringing need a screen pass.
-- Rack fronts are painted images with blinking activity and fault lights drawn over the racks near
-  you, instead of the procedural shader.
-- Sound is one-shot voices: loops are replayed as each pass ends, and nothing is pitched or faded
-  mid-play.
-- The security cameras show the camera's view full screen instead of a monitor wall, which needs
-  rendering to a texture.
+- No colour grade. Godot's lens pulls the picture towards two ramps, steel blue and emergency
+  red, dithered on the big pixels, with fringing. The engine's lens gives the big pixels and the
+  vignette; film grain is drawn on the glass, and a dim teal fill at the eye in the halls and under
+  the floor stands in for the grade. The lens draws three screen pixels a block, which is Godot's
+  360 rows on a 1080p screen, whatever the window.
+- No bloom, so lit strips and LEDs do not glow past their edges.
+- The camera wall is tinted grey-green rather than turned to grey first, and its noise is drawn
+  over the screens on the glass.
+- The music layers start at the top of their loop rather than at a random point.

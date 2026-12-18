@@ -283,11 +283,6 @@ public sealed partial class ProjectGame
     private (Vector3 Eye, Vector3 At, float Fov) View()
     {
         if (_cine.Playing) return (_cine.Eye, _cine.At, _cine.Fov * PI / 180);
-        if (_cctvOpen && World.Cameras.Count > 0)
-        {
-            var (eye, look) = World.Cameras[_cctvCam % World.Cameras.Count];
-            return (eye, look, 62 * PI / 180);
-        }
         var e = Eye + new Vector3(0, Sin(_bob) * .025f, 0);
         float fov = 66 + (_jog && GroundSpeed > 2.4f ? 5 : 0);
         return (e, e + Forward, fov * PI / 180);
@@ -298,18 +293,21 @@ public sealed partial class ProjectGame
         var art = TheArt;
         var scene = _scene;
         scene.Batches.Clear();
+        scene.Views.Clear();
         var (eye, at, fov) = View();
         float roll = _cine.Playing || _cctvOpen ? 0 : _roll;
         // a vertical field of view, as Godot's cameras keep their height
         scene.ViewProjection = new CameraPose(eye, at, fov, roll).ViewProjection(aspect, .05f, 140);
-        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, default);
-        string room = _cctvOpen || _cine.Playing ? World.RoomAt(eye) : _room;
+        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, Haze);
+        scene.Lens = Lens();
+        string room = _cine.Playing ? World.RoomAt(eye) : _room;
         bool big = room.StartsWith("hall_") || room == "plenum";
         scene.Environment = new(art.Ambient, 0, big ? .07f : .035f);
         scene.HdrExposure = .2f;
         scene.Texture = art.Font;
-        scene.LocalLights = PickLights(eye, at);
-        art.Static.AppendVisible(scene);
+        scene.LocalLights = PickLights(eye, at, aspect);
+        if (_cctvOpen) DrawWall(scene, art, aspect);
+        else art.Static.AppendVisible(scene);
 
         // what the story has put in place
         foreach (var (prop, batches) in art.Props)
@@ -330,6 +328,7 @@ public sealed partial class ProjectGame
         }
         DrawDoors(scene, art);
         DrawStrips(scene, art);
+        DrawFronts(scene, eye);
         if (_pulseGain > .01f && _pulseZ > -50)
         {
             float x = FigAx(FigNearest(_feet.X));
@@ -339,12 +338,12 @@ public sealed partial class ProjectGame
         if (_figActive && (_room == "hall_b" || _cine.Playing) && !_cctvOpen) DrawFigure(scene, art, _figPos, _figYaw, _figRoll, _figWalk, _figPhase, _figHunch, _figReach, _figLook);
         if (_cctvOpen && _twinOn) DrawFigure(scene, art, _twinPos, PI, 0, .3f, _tick * .05f, .2f, 0, _twinLook);
         DrawAir(scene, art, eye);
-        DrawHands(scene, aspect);
+        if (!_cctvOpen) DrawHands(scene, aspect);
         DrawGlass(scene, aspect);
         return scene;
     }
 
-    private LocalLight[] PickLights(Vector3 eye, Vector3 at)
+    private LocalLight[] PickLights(Vector3 eye, Vector3 at, float aspect)
     {
         _lightPick.Clear();
         var look = Vector3.Normalize(at - eye);
@@ -353,7 +352,7 @@ public sealed partial class ProjectGame
             if (energy <= 0) return;
             var to = p - eye;
             float d = to.Length();
-            if (d > range + 4) return;
+            if (d > 140 + range) return;
             float ahead = d < 2 ? 1 : Vector3.Dot(to / d, look) > -.1f ? 1 : .45f;
             _lightPick.Add((energy * ahead / (1 + d * d * .25f), LocalLight.Point(p, colour * energy * Pi, range)));
         }
@@ -373,25 +372,50 @@ public sealed partial class ProjectGame
         RedLights(eye, Consider);
         if (_pulseGain > .01f && _pulseZ > -50)
             _lightPick.Add((1000, LocalLight.Point(new(FigAx(FigNearest(_feet.X)), 2.3f, _pulseZ), Teal * 9 * _pulseGain, 8)));
-        _lightPick.Sort((a, b) => b.Score.CompareTo(a.Score));
-
-        float torch = _cine.Playing || _cctvOpen ? 0 : _torchK;
-        // the little you can see by once your eyes are used to it, in the halls and under the floor
+        // The engine has no colour grade, which in Godot pulls the dark towards steel blue and
+        // teal. A dim fill at the eye stands in for it in the halls and under the floor.
         string room = World.RoomAt(eye);
-        bool fill = room.StartsWith("hall_") || room == "plenum";
-        int own = (torch > 0 ? 1 : 0) + (fill ? 1 : 0);
-        var result = new LocalLight[Math.Min(LocalLight.Limit, Math.Min(LocalLight.Limit - own, _lightPick.Count) + own)];
-        int n = 0;
-        if (fill) result[n++] = LocalLight.Point(eye + new Vector3(0, .3f, 0), Lin3(.5f, .9f, .85f) * 1.6f * Pi, 6.5f);
+        if (!_cctvOpen && (room.StartsWith("hall_") || room == "plenum"))
+            _lightPick.Add((1e6f, LocalLight.Point(eye + new Vector3(0, .3f, 0), Lin3(.5f, .9f, .85f) * 1.6f * Pi, 6.5f)));
+        float torch = _cine.Playing || _cctvOpen ? 0 : _torchK;
         if (torch > 0)
         {
             // the beam leaves the lens in your left hand, so it bobs and lags with the hand
             var (from, dir) = TorchBeam();
-            result[n++] = LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 34 * torch, 18, dir, .28f, .6f);
+            _lightPick.Add((1e6f, LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 34 * torch, 18, dir, .28f, .6f)));
         }
-        for (int i = 0; n < result.Length; i++) result[n++] = _lightPick[i].Light;
-        return result;
+        if (_rise > 0 && !_cine.Playing && !_cctvOpen)
+        {
+            // the handheld's screen lights your hands and the rack in front of you
+            var (device, _) = DevicePlace(aspect);
+            var glow = Vector3.Transform(Vector3.Transform(new Vector3(0, 0, .1f), device), CameraMatrix());
+            _lightPick.Add((1e5f, LocalLight.Point(glow, Lin3(.7f, .85f, 1) * .25f * Pi, 1.6f)));
+        }
+        if (_cctvOpen && _twinOn)
+        {
+            // the technician on camera 4 carries a torch
+            var from = _twinPos + new Vector3(.18f, 1.45f, -.2f);
+            _lightPick.Add((1e5f, LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 30, 14, -Vector3.UnitZ, .4f, 30 * PI / 180)));
+        }
+        // every lamp that can reach the view is its own light: the engine sorts them into clusters
+        if (_lightPick.Count > LocalLight.Limit) _lightPick.Sort((a, b) => b.Score.CompareTo(a.Score));
+        int count = Math.Min(LocalLight.Limit, _lightPick.Count);
+        if (_lights.Length != count) _lights = new LocalLight[count];
+        for (int i = 0; i < count; i++) _lights[i] = _lightPick[i].Light;
+        return _lights;
     }
+
+    private LocalLight[] _lights = [];
+
+    /// <summary>Godot's fog: colour (.045, .058, .07) at density .03. The engine's haze blends its colour
+    /// with a sky tint by .74 when there is no sun, so the colour is given net of that tint.</summary>
+    private static readonly Vector4 Haze = new((.045f - .74f * .53f) / .26f, (.058f - .74f * .645f) / .26f, (.07f - .74f * .728f) / .26f, .03f);
+
+    /// <summary>The lens of post.gdshader that the engine can draw: the big pixels, and a vignette that
+    /// deepens with the night. Godot draws 360 rows; three screen pixels a block is that on a 1080p screen.</summary>
+    private Lens Lens() => !_cctvOpen && (_started || _cine.Playing)
+        ? new(3, 0, Math.Clamp(.42f + .2f * _dread, 0, 1))
+        : _cctvOpen ? new(1) : new(3);
 
     private void DrawDoors(Scene scene, Art art)
     {
