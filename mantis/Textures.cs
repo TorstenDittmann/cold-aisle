@@ -216,27 +216,6 @@ public static class Textures
         .55f * Soft(u * period, v * period, period, seed) + .3f * Soft(u * period * 2, v * period * 2, period * 2, seed + 7)
         + .15f * Soft(u * period * 4, v * period * 4, period * 4, seed + 13);
 
-    /// <summary>A slice of mist standing in the aisle: thin, uneven, thickest at knee height, fading at every edge.</summary>
-    public static Look Mist(int variant)
-    {
-        lock (Gate)
-        {
-            string key = "mist" + variant;
-            if (Cache.TryGetValue(key, out var look)) return look;
-            var a = Paint(64, 64, (x, y) =>
-            {
-                float u = x / 64f, v = y / 64f;
-                float n = Fbm(u, v, 4, 40 + variant * 3);
-                float edge = Smooth(0, .22f, u) * Smooth(1, .78f, u) * Smooth(0, .35f, v) * Smooth(1, .9f, v);
-                float low = .55f + .45f * Smooth(.2f, .85f, v);
-                return (1, 1, 1, Math.Clamp((n - .32f) * 1.6f, 0, 1) * edge * low * .32f);
-            });
-            look = new(Map(a, false), null, AlphaMode.Blend, true);
-            Cache[key] = look;
-            return look;
-        }
-    }
-
     /// <summary>Cold air rising off a leaking tile: a column that widens and thins as it climbs.</summary>
     public static Look Steam()
     {

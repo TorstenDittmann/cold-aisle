@@ -55,6 +55,8 @@
   },
   "surfaces": {
     "front": "Prepared/648fa67d4899cdd5c4b778c7e3bd58a433e1baf3a96e387ed1d55cf0f00380ea.surface",
+    "haze": "Prepared/7d73291404221f2581d55bbea49c98573c89a660db8bc0eb39a332534107b704.surface",
+    "mist": "Prepared/a552112241121d90ea394e65c4caa49b51b77750251dd4b48a013499ce44a7e8.surface",
     "monitor": "Prepared/ab758224345095a2a3d9f235e834c6ca6708f34c055bdcf9a410d06a1adb7cdb.surface"
   },
   "screens": {

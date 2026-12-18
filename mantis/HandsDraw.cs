@@ -386,7 +386,7 @@ public sealed partial class ProjectGame
     private (Matrix4x4 Local, float Ease) DevicePlace(float aspect)
     {
         float ease = 1 - Pow(1 - _rise, 3);
-        float fov = (66 + (_jog && GroundSpeed > 2.4f ? 5 : 0)) * PI / 180;
+        float fov = _fov * PI / 180;
         float halfH = DevD * Tan(fov / 2), halfW = halfH * aspect;
         float edge = 84f / (Glass.Height * aspect);
         float x = halfW * (1 - 2 * edge) - HandArt.Screen.X / 2 - .014f;
@@ -398,7 +398,7 @@ public sealed partial class ProjectGame
     private (float X, float Y, float W, float Alpha) DeviceScreen(float aspect)
     {
         var (local, ease) = DevicePlace(aspect);
-        float fov = (66 + (_jog && GroundSpeed > 2.4f ? 5 : 0)) * PI / 180;
+        float fov = _fov * PI / 180;
         float halfH = DevD * Tan(fov / 2) / DevD;
         Vector2 Project(Vector3 p)
         {

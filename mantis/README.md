@@ -79,7 +79,7 @@ fits and tints, `tools/convert_audio.sh` turns the Ogg files into 24 kHz IMA ADP
 
 ## The shaders
 
-Three of Godot's shaders are ported as Mantis shader functions in [`tools/shaders/`](tools/shaders):
+Five of Godot's shaders are ported as Mantis shader functions in [`tools/shaders/`](tools/shaders):
 
 - `front.glsl`, from `rack_front.gdshader`: every rack front is one quad, and every light on it is
   drawn here. That covers servers, blanking and patch panels, the perforated door and the tags. It
@@ -87,6 +87,9 @@ Three of Godot's shaders are ported as Mantis shader functions in [`tools/shader
   dark, and Zone B's teal bar with its pulse.
 - `monitor.glsl`, from `cctv.gdshader`: each screen on the camera wall turns its camera's view
   grey-green, with scan lines, noise and full static when the signal goes.
+- `haze.glsl`, from `haze_cone.gdshader`: a slab of lit air under every working strip light.
+- `mist.glsl`, from `mist.gdshader`: the slices of mist standing in the aisle ahead of you. They
+  are faint where a strip is lit, thicken with dread, and glow in the torch beam.
 - `post.glsl`, from `post.gdshader`: the lens. It applies the colour grade towards steel blue and
   emergency red, dithered on 360 rows of big pixels, plus fringing, a vignette and grain that
   deepen with the night, the eyelid, and the lost signal when you are caught.
@@ -102,10 +105,17 @@ tools/shaders/prepare.sh
 
 Everything the game decides is ported: the story, the figure, the air (`atmos.gd`), the things
 that should not be there (`uncanny.gd`) and the hands (`hands.gd`), with the same timings. Every
-lamp, strip and red light is its own light. The air has Godot's fog, bright light blooms, and the
+lamp, strip and red light is its own light. The air has Godot's fog, which thickens with dread and differs by room, with the same ambient and fill light. Bright light blooms, and the
 lens is Godot's. The camera wall shows six live views. The beds, the hum, the breath and the score
 are loops that fade and bend as in `sound.gd`. What is left:
 
 - Mantis's tone curve is not Godot's ACES, so mid-tones sit a little differently before the grade.
+- Godot's mist softens where it meets a wall or rack using the depth buffer. Mantis shaders cannot
+  read depth, so a slice can show a straight edge where it cuts through something.
+- The settings menu (`settings.gd`: brightness, look speed, field of view, pixel size, captions and
+  volumes) and the touch controls are not ported yet. The Mantis player has its own sound and
+  input controls.
+- The web build runs on the .NET interpreter. AOT is switched off in the Mantis web template
+  (`WasmBuildNative=false`), so it needs an engine change.
 - Up to 17 loops can want to play in the halls at once, and Mantis plays 16. The steam's hiss
   gives way first.

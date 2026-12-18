@@ -284,8 +284,7 @@ public sealed partial class ProjectGame
     {
         if (_cine.Playing) return (_cine.Eye, _cine.At, _cine.Fov * PI / 180);
         var e = Eye + new Vector3(0, Sin(_bob) * .025f, 0);
-        float fov = 66 + (_jog && GroundSpeed > 2.4f ? 5 : 0);
-        return (e, e + Forward, fov * PI / 180);
+        return (e, e + Forward, _fov * PI / 180);
     }
 
     public override Scene Draw(bool is3D, float aspect, float yaw)
@@ -298,14 +297,17 @@ public sealed partial class ProjectGame
         float roll = _cine.Playing || _cctvOpen ? 0 : _roll;
         // a vertical field of view, as Godot's cameras keep their height
         scene.ViewProjection = new CameraPose(eye, at, fov, roll).ViewProjection(aspect, .05f, 140);
-        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, Haze);
+        // atmos.gd's fog: its density and how much light it holds follow the room and the night
+        var fog = new Vector3(.062f, .125f, .135f) * (.42f + .78f * _fogE);
+        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, new(fog, _fogD));
         scene.Lens = Lens();
         // Godot's glow: anything above an HDR threshold of one spills into the dark
         scene.Bloom = new Bloom(Threshold: 1, Intensity: .9f);
         string room = _cine.Playing ? World.RoomAt(eye) : _room;
-        bool big = room.StartsWith("hall_") || room == "plenum";
-        scene.Environment = new(art.Ambient, 0, big ? .07f : .035f);
-        scene.HdrExposure = .2f;
+        // the stray light: atmos.gd's ambient energy, .06 and .15 in the halls, on the engine's scale
+        scene.Environment = new(art.Ambient, 0, _ambE * .583f);
+        // story.gd dims the exposure to a quarter while the lights are out at the UPS (main.gd dim)
+        scene.HdrExposure = .2f + Log2(_dim);
         scene.Texture = art.Font;
         scene.LocalLights = PickLights(eye, at, aspect);
         if (_cctvOpen) DrawWall(scene, art, aspect);
@@ -331,6 +333,7 @@ public sealed partial class ProjectGame
         DrawDoors(scene, art);
         DrawStrips(scene, art);
         DrawFronts(scene, eye);
+        DrawHaze(scene, eye);
         if (_pulseGain > .01f && _pulseZ > -50)
         {
             float x = FigAx(FigNearest(_feet.X));
@@ -339,7 +342,7 @@ public sealed partial class ProjectGame
         }
         if (_figActive && (_room == "hall_b" || _cine.Playing) && !_cctvOpen) DrawFigure(scene, art, _figPos, _figYaw, _figRoll, _figWalk, _figPhase, _figHunch, _figReach, _figLook);
         if (_cctvOpen && _twinOn) DrawFigure(scene, art, _twinPos, PI, 0, .3f, _tick * .05f, .2f, 0, _twinLook);
-        DrawAir(scene, art, eye);
+        DrawAir(scene, art, eye, Vector3.Normalize(at - eye));
         if (!_cctvOpen) DrawHands(scene, aspect);
         DrawGlass(scene, aspect);
         return scene;
@@ -354,7 +357,9 @@ public sealed partial class ProjectGame
             if (energy <= 0) return;
             var to = p - eye;
             float d = to.Length();
-            if (d > 140 + range) return;
+            // a light whose reach lies wholly behind the eye, or deep in the fog, lights nothing
+            // you can see; the camera wall's views need every light
+            if (!_cctvOpen && (d > 45 + range || Vector3.Dot(to, look) < -range)) return;
             float ahead = d < 2 ? 1 : Vector3.Dot(to / d, look) > -.1f ? 1 : .45f;
             _lightPick.Add((energy * ahead / (1 + d * d * .25f), LocalLight.Point(p, colour * energy * Pi, range)));
         }
@@ -374,6 +379,9 @@ public sealed partial class ProjectGame
         RedLights(eye, Consider);
         if (_pulseGain > .01f && _pulseZ > -50)
             _lightPick.Add((1000, LocalLight.Point(new(FigAx(FigNearest(_feet.X)), 2.3f, _pulseZ), Teal * 9 * _pulseGain, 8)));
+        // atmos.gd's fill: the little you can see by once your eyes are used to it
+        if (_fillE > .01f && !_cctvOpen)
+            _lightPick.Add((1e6f, LocalLight.Point(eye + new Vector3(0, .3f, 0), Lin3(.5f, .9f, .85f) * _fillE * Pi, 6.5f)));
         float torch = _cine.Playing || _cctvOpen ? 0 : _torchK;
         if (torch > 0)
         {
@@ -403,9 +411,6 @@ public sealed partial class ProjectGame
     }
 
     private LocalLight[] _lights = [];
-
-    /// <summary>Godot's fog: colour (.045, .058, .07) at density .03. With no sun the haze keeps it.</summary>
-    private static readonly Vector4 Haze = new(.045f, .058f, .07f, .03f);
 
     private static ScreenShader? _post;
     private ScreenEffect? _postNow;

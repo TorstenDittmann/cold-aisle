@@ -135,6 +135,10 @@ public sealed partial class ProjectGame
     private void ResetAir()
     {
         _air = new Random(Seed * 6271 + 3);
+        _fogD = .03f;
+        _fogE = 1;
+        _fillE = 0;
+        _ambE = .06f;
         int n = World.Strips.Count;
         _life = (float[])Air.Life.Clone();
         _zoneT = new float[n];
@@ -178,6 +182,27 @@ public sealed partial class ProjectGame
     private bool AirLive => _started && !_cine.Playing && !_ended && _lid < .5f;
 
     /// <summary>Once a tick, after the story has moved.</summary>
+    private float _fogD = .03f, _fogE = 1, _fillE, _ambE = .06f;
+
+    /// <summary>atmos.gd's _feel: the fog thickens with the night and in the halls, under the floor
+    /// and among the chillers, and dims in a dark room; the stray light and the fill at your eye.</summary>
+    private void Feel()
+    {
+        float lit = 1, dens = .022f + .02f * _dread;
+        if (_hRoom != "" && World.Rooms.ContainsKey(_hRoom)) lit = RoomLit(_hRoom) ? 1 : .4f;
+        if (_inHall) dens = .034f + .03f * _dread;
+        else if (_hRoom == "plenum")
+        {
+            dens = .1f;
+            lit = .5f;
+        }
+        else if (_hRoom == "chillers") dens = .04f + .02f * _dread;
+        _fogD = float.Lerp(_fogD, dens, 1 - Exp(-.8f * Dt));
+        _fogE = float.Lerp(_fogE, lit, 1 - Exp(-1.5f * Dt));
+        _ambE = float.Lerp(_ambE, _inHall ? .15f : .06f, 1 - Exp(-1.5f * Dt));
+        _fillE = float.Lerp(_fillE, _inHall || _hRoom == "plenum" ? 1.6f : 0, 1 - Exp(-1.5f * Dt));
+    }
+
     private void Haunt()
     {
         _hEye = Eye;
@@ -199,6 +224,7 @@ public sealed partial class ProjectGame
             if (_stillT > 1.2f) _walkT = 0;
         }
         _lastEye = _hEye;
+        Feel();
 
         _slowT -= Dt;
         if (_slowT <= 0)

@@ -39,6 +39,7 @@ public sealed partial class ProjectGame : CommandGame
     private const float BatteryLife = 150, BatteryCharge = 50, ChargeDelay = 5, ChargeDelayEmpty = 8, BatteryLow = .2f, BatteryRestart = .12f;
     private Vector3 _feet;
     private Vector2 _velocity;
+    private float _fov = 66;
     private float _yaw, _pitch, _eye, _bob, _stride, _breath, _roll, _wake, _lean;
     private float _stamina, _battery, _rest, _cut, _iris, _torchFlicker, _turned, _walked;
     private bool _crouch, _jog, _winded, _torch, _batteryDead, _frozen, _hold;
@@ -91,6 +92,7 @@ public sealed partial class ProjectGame : CommandGame
         _feet = Vector3.Zero;
         _velocity = Vector2.Zero;
         _yaw = _pitch = _bob = _stride = _breath = _roll = _wake = _lean = 0;
+        _fov = 66;
         _eye = EyeStand;
         _stamina = _battery = _iris = 1;
         _rest = _cut = _torchFlicker = _turned = _walked = 0;
@@ -267,6 +269,8 @@ public sealed partial class ProjectGame : CommandGame
         float ground = moved / Dt;
         _eye = float.Lerp(_eye, _crouch ? EyeCrouch : EyeStand, 1 - Exp(-10 * Dt));
         _bob += Dt * ground * 3.4f;
+        // the view widens a little at a jog, easing there as player.gd's camera does
+        _fov = float.Lerp(_fov, 66 + (_jog && GroundSpeed > 2.4f ? 5 : 0), 1 - Exp(-4 * Dt));
         _breath += Dt * (1.5f + 1.2f * Math.Clamp(ground / JogSpeed, 0, 1));
         float side = Vector2.Dot(_velocity, new Vector2(Right.X, Right.Z));
         _roll = float.Lerp(_roll, -side / JogSpeed * .022f, 1 - Exp(-7 * Dt));

@@ -14,11 +14,13 @@ public sealed class AirArt
     public Mesh Panel { get; }
     public Mesh Cable { get; }
     public Mesh[] Reds { get; } = new Mesh[8];
-    public Mesh[] Mist { get; } = new Mesh[2];
+    public ShaderMaterial MistBase { get; }
     public Mesh Steam { get; }
     public Mesh Print { get; }
     public Mesh Below { get; }
     public SurfaceShader Front { get; }
+    public ShaderMaterial HazeBase { get; }
+    public SurfaceMaps HazeMaps { get; } = new(BaseColor: new TextureMap(Atlas.White), Alpha: AlphaMode.Blend, DoubleSided: true);
     public ShaderMaterial FrontBase { get; }
     public Vertex[] FrontVertices { get; }
     public uint[] FrontIndices { get; } = [0, 2, 1, 0, 3, 2];
@@ -34,14 +36,14 @@ public sealed class AirArt
             float red = (i + 1f) / Reds.Length;
             Reds[i] = Plain(new Vector4(new Vector3(1, .1f, .05f) * (.1f + .9f * red), 1), .5f, 0, Red * red * 3);
         }
-        var mistColour = new Vector4(Lin3(.45f, .78f, .8f) * .07f, 1);
-        for (int i = 0; i < Mist.Length; i++)
-            Mist[i] = Quad(new(mistColour, 0, 1, Lin3(.45f, .78f, .8f) * .002f), Textures.Mist(i), RenderPass.Transparent);
         Steam = Quad(new(new Vector4(Lin3(.7f, .85f, .88f) * .25f, 1), 0, 1, Lin3(.5f, .7f, .72f) * .006f), Textures.Steam(), RenderPass.Transparent);
         Print = Quad(new(Lin(.42f, .47f, .48f), 0, .2f, default), Textures.Print(), RenderPass.Transparent);
         Below = Quad(new(new(0, 0, 0, 1), 0, 1, Lin3(.4f, .5f, .53f) * .35f), Textures.Reflection(), RenderPass.Transparent);
         // the rack fronts: a quad per rack, every light on it drawn by Art/front.glsl
-        Front = Assets.Load(typeof(AirArt).Assembly).Surface("front");
+        var assets = Assets.Load(typeof(AirArt).Assembly);
+        Front = assets.Surface("front");
+        MistBase = assets.Surface("mist").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1, Vector3.One));
+        HazeBase = assets.Surface("haze").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1, Vector3.One));
         FrontBase = Front.CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f, default));
         Vertex V(float x, float y, float u, float v) => new(new(x, y, 0), Vector3.UnitZ, Vector4.One, new(u, v));
         FrontVertices = [V(-.5f, .5f, 0, 0), V(.5f, .5f, 1, 0), V(.5f, -.5f, 1, 1), V(-.5f, -.5f, 0, 1)];
@@ -99,7 +101,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>Everything atmos.gd and uncanny.gd put in the world, drawn from the state the tick left.</summary>
-    private void DrawAir(Scene scene, Art art, Vector3 eye)
+    private void DrawAir(Scene scene, Art art, Vector3 eye, Vector3 look)
     {
         var air = TheAir;
         float t = _tick / 60f;
@@ -171,17 +173,22 @@ public sealed partial class ProjectGame
         // mist standing in the aisle, and cold air rising off the floor
         if (_inHall && here)
         {
-            float amount = Math.Clamp(.6f + .6f * _dread, 0, 1.4f);
+            // mist.gdshader: thicker as the night goes on, lit by the strips near it and the torch
+            float amount = .6f + .6f * _dread;
+            var mist = new List<Instance>(_mist.Count);
             // blended slices go back to front, so the near ones lie over the far
-            var order = _mist.Select(m => (D: Vector3.DistanceSquared(m.P, eye), M: m)).OrderByDescending(e => e.D);
-            foreach (var (_, m) in order)
+            foreach (var m in _mist.OrderByDescending(m => Vector3.DistanceSquared(m.P, eye)))
+                mist.Add(new(CreateScale(m.Size.X, m.Size.Y, 1) * CreateRotationY(m.Turn) * CreateTranslation(m.P),
+                    new(MistLight(m.Key, m.P), (m.Key % 7 + 7) % 7 * 3.7f + 1, m.Edge > 0 ? -m.Size.X : m.Size.X, amount)));
+            if (mist.Count > 0)
             {
-                // never a wall in your face, never a pop far off
-                float d = Vector3.Distance(m.P, eye);
-                float fade = Smooth(.7f, 2.6f, d) * Smooth(17, 10, d);
-                if (fade > .01f) _airParts.Add(At(CreateScale(m.Size.X, m.Size.Y, 1) * CreateRotationY(m.Turn) * CreateTranslation(m.P), amount * fade));
+                var mesh = new Mesh(air.FrontVertices, air.FrontIndices)
+                {
+                    Shading = air.MistBase.With("eye", new Vector4(eye, _torch && !_cine.Playing ? 1 : 0)).With("look", new Vector4(look, 0)),
+                    Maps = air.HazeMaps, Uv1 = air.FrontUv
+                };
+                scene.Batches.Add(new(mesh, mist.ToArray()) { Passes = RenderPass.Transparent });
             }
-            Add(scene, air.Mist[0], RenderPass.Transparent);
         }
         if ((_inHall || _hRoom == "chillers") && here)
         {
@@ -204,6 +211,50 @@ public sealed partial class ProjectGame
         // someone at the end of the aisle; someone at the end of the corridor, or on a camera
         if (_watch > 0 && here) DrawFigure(scene, art, _watchAt, FacingEye(_watchAt, eye), 0, 0, 0, 0, 0, 0);
         if (_uncFigOn && (here || _unc == "screen")) DrawFigure(scene, art, _uncFigAt, FacingEye(_uncFigAt, eye), 0, 0, 0, 0, 0, 0);
+    }
+
+    /// <summary>atmos.gd's _light_at: roughly how much strip light reaches a slice of mist, 1 under a
+    /// working tube and a little in the dark.</summary>
+    private float MistLight(long key, Vector3 p)
+    {
+        if (key < 0) return RoomLit(_hRoom) ? .75f : .22f;
+        long ha = key / 1000;
+        bool hallB = ha / 100 == 1;
+        int a = (int)(ha % 100);
+        float best = .16f;
+        for (int i = 0; i < World.Strips.Count; i++)
+        {
+            var s = World.Strips[i];
+            if (s.HallB != hallB || s.Aisle != a) continue;
+            float g = StripGain(i);
+            if (g > 0) best = Max(best, g * Math.Clamp(1.25f - Abs(s.Z - p.Z) / 4.5f, 0, 1));
+        }
+        return best;
+    }
+
+    private readonly List<Instance> _hazeNow = [];
+
+    /// <summary>build.gd's haze under every lit strip: a slab of lit air across the aisle, 2.6 × 3.2 m,
+    /// that thins out with distance (tools/shaders/haze.glsl).</summary>
+    private void DrawHaze(Scene scene, Vector3 eye)
+    {
+        var air = TheAir;
+        _hazeNow.Clear();
+        var coolHaze = new Vector4(Lin3(.82f, .92f, 1), .026f);
+        var warmHaze = new Vector4(Lin3(1, .8f, .58f), .014f);
+        for (int i = 0; i < World.Strips.Count; i++)
+        {
+            var s = World.Strips[i];
+            float dx = s.X - eye.X, dz = s.Z - eye.Z;
+            if (dx * dx + dz * dz > 27 * 27 || StripGain(i) <= .5f) continue;
+            _hazeNow.Add(new(CreateScale(2.6f, 3.2f, 1) * CreateTranslation(s.X, 1.62f, s.Z), s.HallB ? warmHaze : coolHaze));
+        }
+        if (_hazeNow.Count == 0) return;
+        var mesh = new Mesh(air.FrontVertices, air.FrontIndices)
+        {
+            Shading = air.HazeBase.With("eye", new Vector4(eye, 0)), Maps = air.HazeMaps, Uv1 = air.FrontUv
+        };
+        scene.Batches.Add(new(mesh, _hazeNow.ToArray()) { Passes = RenderPass.Transparent });
     }
 
     private readonly List<Instance> _frontsNow = [];
