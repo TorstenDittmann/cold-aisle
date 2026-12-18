@@ -300,6 +300,8 @@ public sealed partial class ProjectGame
         scene.ViewProjection = new CameraPose(eye, at, fov, roll).ViewProjection(aspect, .05f, 140);
         scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, Haze);
         scene.Lens = Lens();
+        // Godot's glow: anything above an HDR threshold of one spills into the dark
+        scene.Bloom = new Bloom(Threshold: 1, Intensity: .9f);
         string room = _cine.Playing ? World.RoomAt(eye) : _room;
         bool big = room.StartsWith("hall_") || room == "plenum";
         scene.Environment = new(art.Ambient, 0, big ? .07f : .035f);
@@ -372,11 +374,6 @@ public sealed partial class ProjectGame
         RedLights(eye, Consider);
         if (_pulseGain > .01f && _pulseZ > -50)
             _lightPick.Add((1000, LocalLight.Point(new(FigAx(FigNearest(_feet.X)), 2.3f, _pulseZ), Teal * 9 * _pulseGain, 8)));
-        // The engine has no colour grade, which in Godot pulls the dark towards steel blue and
-        // teal. A dim fill at the eye stands in for it in the halls and under the floor.
-        string room = World.RoomAt(eye);
-        if (!_cctvOpen && (room.StartsWith("hall_") || room == "plenum"))
-            _lightPick.Add((1e6f, LocalLight.Point(eye + new Vector3(0, .3f, 0), Lin3(.5f, .9f, .85f) * 1.6f * Pi, 6.5f)));
         float torch = _cine.Playing || _cctvOpen ? 0 : _torchK;
         if (torch > 0)
         {
@@ -407,15 +404,32 @@ public sealed partial class ProjectGame
 
     private LocalLight[] _lights = [];
 
-    /// <summary>Godot's fog: colour (.045, .058, .07) at density .03. The engine's haze blends its colour
-    /// with a sky tint by .74 when there is no sun, so the colour is given net of that tint.</summary>
-    private static readonly Vector4 Haze = new((.045f - .74f * .53f) / .26f, (.058f - .74f * .645f) / .26f, (.07f - .74f * .728f) / .26f, .03f);
+    /// <summary>Godot's fog: colour (.045, .058, .07) at density .03. With no sun the haze keeps it.</summary>
+    private static readonly Vector4 Haze = new(.045f, .058f, .07f, .03f);
 
-    /// <summary>The lens of post.gdshader that the engine can draw: the big pixels, and a vignette that
-    /// deepens with the night. Godot draws 360 rows; three screen pixels a block is that on a 1080p screen.</summary>
-    private Lens Lens() => !_cctvOpen && (_started || _cine.Playing)
-        ? new(3, 0, Math.Clamp(.42f + .2f * _dread, 0, 1))
-        : _cctvOpen ? new(1) : new(3);
+    private static ScreenShader? _post;
+    private ScreenEffect? _postNow;
+    private (int, int, int) _postKey = (-1, -1, -1);
+
+    /// <summary>
+    /// The lens of post.gdshader (tools/shaders/post.glsl): 360 rows of big pixels, the grade, the
+    /// dither, the fringe, the vignette and grain that deepen with the night, the eyelid and the
+    /// signal loss when you are caught. An effect is made again only when one of those moves.
+    /// </summary>
+    private Lens Lens()
+    {
+        if (_cctvOpen) return new(1);
+        lock (ArtGate) _post ??= Assets.Load(typeof(ProjectGame).Assembly).Screen("post");
+        bool lens = _started || _cine.Playing;
+        var key = ((int)(_dread * 100), (int)(_lid * 60), (int)(_noise * 60));
+        if (_postNow == null || key != _postKey)
+        {
+            _postKey = key;
+            _postNow = _post.CreateEffect().With("state", new Vector4(key.Item1 / 100f, key.Item2 / 60f, key.Item3 / 60f, 1))
+                .With("look", new Vector4(.0018f, lens ? .42f : 0, lens ? .05f : 0, 1.08f));
+        }
+        return new Lens { Rows = 360, Screen = _postNow, Time = _tick / 60f };
+    }
 
     private void DrawDoors(Scene scene, Art art)
     {

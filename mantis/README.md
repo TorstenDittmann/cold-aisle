@@ -13,7 +13,7 @@ replayed exactly, stopped at any tick and inspected as JSON, and checked without
 
 ## Run it
 
-You need .NET 10 and a checkout of Mantis at `v0.4.0-beta.3` or later. Point `MANTIS_ROOT` at it:
+You need .NET 10 and a checkout of Mantis at `v0.4.0-beta.4` or later. Point `MANTIS_ROOT` at it:
 
 ```sh
 export MANTIS_ROOT=~/src/mantis
@@ -77,34 +77,35 @@ Assets come from the Godot project: `tools/convert_models.py` bakes the GLB mode
 fits and tints, `tools/convert_audio.sh` turns the Ogg files into 24 kHz IMA ADPCM WAV, and
 `tools/font_atlas.py` bakes IBM Plex Mono into `Assets/ui/font.png`.
 
-## The rack fronts
+## The shaders
 
-Every rack front is one quad, and every light on it is drawn by
-[`tools/front/front.glsl`](tools/front/front.glsl), a Mantis surface shader ported from
-`shaders/rack_front.gdshader`: servers, blanking panels, patch panels, the perforated door, the tags,
-the fault lights that multiply and redden as the night goes wrong, the racks that go dark and the
-teal bar with its pulse in Zone B. It is compiled into `Assets/Prepared/` and listed in the
-hand-written `Assets/manifest.json`. After changing it, run (with `glslangValidator` and
-`spirv-cross` on `PATH`):
+Three of Godot's shaders are ported as Mantis shader functions in [`tools/shaders/`](tools/shaders):
+
+- `front.glsl`, from `rack_front.gdshader`: every rack front is one quad, and every light on it is
+  drawn here. That covers servers, blanking and patch panels, the perforated door and the tags. It
+  also covers the fault lights that multiply and redden as the night goes wrong, the racks that go
+  dark, and Zone B's teal bar with its pulse.
+- `monitor.glsl`, from `cctv.gdshader`: each screen on the camera wall turns its camera's view
+  grey-green, with scan lines, noise and full static when the signal goes.
+- `post.glsl`, from `post.gdshader`: the lens. It applies the colour grade towards steel blue and
+  emergency red, dithered on 360 rows of big pixels, plus fringing, a vignette and grain that
+  deepen with the night, the eyelid, and the lost signal when you are caught.
+
+They are compiled into `Assets/Prepared/` and listed in the hand-written `Assets/manifest.json`.
+After changing one, run this with `glslangValidator` and `spirv-cross` on `PATH`:
 
 ```sh
-tools/front/prepare.sh
+tools/shaders/prepare.sh
 ```
 
 ## Where it still differs from Godot
 
 Everything the game decides is ported: the story, the figure, the air (`atmos.gd`), the things
 that should not be there (`uncanny.gd`) and the hands (`hands.gd`), with the same timings. Every
-lamp, strip and red light is its own light, the air has Godot's fog, the camera wall shows six live
-views, and the beds, the hum, the breath and the score are loops that fade and bend as in
-`sound.gd`. What is left:
+lamp, strip and red light is its own light. The air has Godot's fog, bright light blooms, and the
+lens is Godot's. The camera wall shows six live views. The beds, the hum, the breath and the score
+are loops that fade and bend as in `sound.gd`. What is left:
 
-- No colour grade. Godot's lens pulls the picture towards two ramps, steel blue and emergency
-  red, dithered on the big pixels, with fringing. The engine's lens gives the big pixels and the
-  vignette; film grain is drawn on the glass, and a dim teal fill at the eye in the halls and under
-  the floor stands in for the grade. The lens draws three screen pixels a block, which is Godot's
-  360 rows on a 1080p screen, whatever the window.
-- No bloom, so lit strips and LEDs do not glow past their edges.
-- The camera wall is tinted grey-green rather than turned to grey first, and its noise is drawn
-  over the screens on the glass.
-- The music layers start at the top of their loop rather than at a random point.
+- Mantis's tone curve is not Godot's ACES, so mid-tones sit a little differently before the grade.
+- Up to 17 loops can want to play in the halls at once, and Mantis plays 16. The steam's hiss
+  gives way first.

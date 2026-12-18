@@ -188,6 +188,7 @@ public sealed partial class ProjectGame
     private readonly float[] _bedLv = new float[5];
     private string _bed = "";
     private bool _staticOn;
+    private float _lowStart, _highStart;
     private Random _ear = new(0);
 
     private static float Amp(float db) => Math.Clamp(Pow(10, db / 20), 0, 1);
@@ -248,6 +249,7 @@ public sealed partial class ProjectGame
         Array.Clear(_bedLv);
         _bed = "";
         _staticOn = false;
+        _lowStart = _highStart = 0;
         _ear = new Random(Seed * 4513 + 29);
         _dread = .1f;
         _farT = 12;
@@ -297,8 +299,12 @@ public sealed partial class ProjectGame
         // the score: two held layers that rise with the night and with the thing in the hall
         float lowWant = _silenced ? 0 : Math.Clamp((_dread - .08f) / .6f, 0, 1);
         float highWant = Math.Clamp(Max(_fearLv, (_dread - .55f) / .45f * .5f), 0, 1) * (_silenced ? .4f : 1);
+        float lowWas = _lowLv, highWas = _highLv;
         _lowLv = Toward(_lowLv, live ? lowWant : 0, Dt * .05f);
         _highLv = Toward(_highLv, live ? highWant : 0, Dt * (highWant > _highLv ? .35f : .08f));
+        // each time a layer comes up it starts somewhere new in its loop
+        if (lowWas <= .01f && _lowLv > .01f) _lowStart = _ear.NextSingle() * (Sounds.Clip("music_low")?.Duration ?? 0);
+        if (highWas <= .01f && _highLv > .01f) _highStart = _ear.NextSingle() * (Sounds.Clip("music_high")?.Duration ?? 0);
 
         // under the fans, the building itself: a low recorded tone in the big rooms, and now and
         // then something metal moving a long way off
@@ -352,9 +358,9 @@ public sealed partial class ProjectGame
         if (_breathLv > .02f && Sounds.Clip("breath") is { } breath)
             Keep(loops, "breath", new(breath, Volume: Amp(-27 + 17 * _breathLv), Pitch: .9f + .16f * _breathLv));
         if (_lowLv > .01f && Sounds.Clip("music_low") is { } low)
-            Keep(loops, "music_low", new(low, Volume: Amp(-22 + 12 * _lowLv), Group: AudioGroup.Music));
+            Keep(loops, "music_low", new(low, Volume: Amp(-22 + 12 * _lowLv), Group: AudioGroup.Music) { StartOffset = _lowStart });
         if (_highLv > .01f && Sounds.Clip("music_high") is { } high)
-            Keep(loops, "music_high", new(high, Volume: Amp(-30 + 16 * _highLv), Group: AudioGroup.Music));
+            Keep(loops, "music_high", new(high, Volume: Amp(-30 + 16 * _highLv), Group: AudioGroup.Music) { StartOffset = _highStart });
         if (_alarm && Sounds.Clip("alarm") is { } alarm)
             Keep(loops, "alarm", new(alarm, Volume: Amp(-4)));
         if (_staticOn && _cctvOpen && Sounds.Clip("static") is { } hiss)

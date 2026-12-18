@@ -54,6 +54,10 @@
     "workbench": "models/workbench.glb"
   },
   "surfaces": {
-    "front": "Prepared/c88456f06362827332abaa6fd8fc20543857244d33444b9be7d0ef50b5b0df1a.surface"
+    "front": "Prepared/648fa67d4899cdd5c4b778c7e3bd58a433e1baf3a96e387ed1d55cf0f00380ea.surface",
+    "monitor": "Prepared/ab758224345095a2a3d9f235e834c6ca6708f34c055bdcf9a410d06a1adb7cdb.surface"
+  },
+  "screens": {
+    "post": "Prepared/10a73d2cc4cdb0c7c99e60cc1ae5e02b1b9c78740f2896efaf5a3437c52d6fba.screen"
   }
 }

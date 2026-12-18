@@ -19,8 +19,7 @@ public sealed partial class ProjectGame
         var g = _glass;
         g.Begin(aspect);
         float w = g.Width, h = Glass.Height;
-        // a fine grain over everything; the scene's lens darkens the edges (see Lens)
-        if (!_cctvOpen && (_started || _cine.Playing)) FilmGrain(g, w, h, .05f + .05f * _dread);
+        // the grain, the vignette, the eyelids and the lost signal are the lens's (see Lens)
 
         if (_cctvOpen) Cctv(g, w, h);
         bool play = !_cine.Playing && _endingLines == null && _started;
@@ -103,14 +102,7 @@ public sealed partial class ProjectGame
                 g.Text(w - 28, h - 46, "SPACE  skip", 13, A(Dim, .8f), 0, 1);
         }
 
-        // fades, the eyelids, and the grain when something is wrong with the picture
-        if (_noise > 0) Grain(g, w, h, _noise);
-        if (_lid > 0)
-        {
-            float k = _lid * _lid * (3 - 2 * _lid);
-            g.Rect(0, 0, w, h / 2 * k, new(0, 0, 0, 1));
-            g.Rect(0, h - h / 2 * k, w, h / 2 * k, new(0, 0, 0, 1));
-        }
+        // fades; the eyelids and the lost signal are drawn by the lens
         if (_fade > 0) g.Rect(0, 0, w, h, new(0, 0, 0, _fade));
         if (_cardT > 0 && _card != "")
         {
