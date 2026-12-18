@@ -201,6 +201,7 @@ public sealed partial class ProjectGame
             ShowJobs();
             Run(SayLater(6, "All three of the small jobs show closed under 0417. Tidy. I had not got round to raising the third."));
         }
+        SaveJobs();
     }
 
     private bool JobDone(string id) => _jobs.Contains(id) || _jobGhost == id;
@@ -664,6 +665,7 @@ public sealed partial class ProjectGame
         _banner = "";
         _alarm = false;
         _silenced = false;
+        SaveCheckpoint();
         if (fresh) Restore(n);
         switch (n)
         {
@@ -1088,6 +1090,7 @@ public sealed partial class ProjectGame
         _ended = true;
         _gen++;
         _endingKind = kind;
+        SawEnding(kind);
         string[] lines = kind switch
         {
             "comply" =>

@@ -224,6 +224,7 @@ public sealed partial class ProjectGame
         var group = parts.Length > 0 ? (AudioGroup)int.Parse(parts[0], c) : AudioGroup.Effects;
         float volume = parts.Length > 1 ? float.Parse(parts[1], c) : 1;
         float pitch = parts.Length > 2 ? Math.Clamp(float.Parse(parts[2], c), SpatialSound.MinPitch, SpatialSound.MaxPitch) : 1;
+        volume *= Level(group);
         if (parts.Length < 8) return new(clip, null, volume, Group: group, Pitch: pitch);
         var at = new Vector3(float.Parse(parts[3], c), float.Parse(parts[4], c), float.Parse(parts[5], c));
         return new(clip, at, volume, float.Parse(parts[6], c), float.Parse(parts[7], c), group, pitch);
@@ -337,9 +338,9 @@ public sealed partial class ProjectGame
     private float _bedHush;
 
     /// <summary>A loop, unless all sixteen are taken: sound.gd's players come first, then the air's.</summary>
-    private static void Keep(AudioLoops loops, string key, SpatialSound sound)
+    private void Keep(AudioLoops loops, string key, SpatialSound sound)
     {
-        if (loops.Count < AudioLoops.Limit) loops.Add(key, sound);
+        if (loops.Count < AudioLoops.Limit) loops.Add(key, sound with { Volume = sound.Volume * Level(sound.Group) });
     }
 
     /// <summary>What keeps playing after this tick, at the level and pitch sound.gd sets.</summary>

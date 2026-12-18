@@ -414,7 +414,7 @@ public sealed partial class ProjectGame
 
     private static ScreenShader? _post;
     private ScreenEffect? _postNow;
-    private (int, int, int) _postKey = (-1, -1, -1);
+    private (int, int, int, int, bool) _postKey = (-1, -1, -1, -1, false);
 
     /// <summary>
     /// The lens of post.gdshader (tools/shaders/post.glsl): 360 rows of big pixels, the grade, the
@@ -426,14 +426,14 @@ public sealed partial class ProjectGame
         if (_cctvOpen) return new(1);
         lock (ArtGate) _post ??= Assets.Load(typeof(ProjectGame).Assembly).Screen("post");
         bool lens = _started || _cine.Playing;
-        var key = ((int)(_dread * 100), (int)(_lid * 60), (int)(_noise * 60));
+        var key = ((int)(_dread * 100), (int)(_lid * 60), (int)(_noise * 60), (int)MathF.Round(Gamma * 20), lens);
         if (_postNow == null || key != _postKey)
         {
             _postKey = key;
-            _postNow = _post.CreateEffect().With("state", new Vector4(key.Item1 / 100f, key.Item2 / 60f, key.Item3 / 60f, 1))
+            _postNow = _post.CreateEffect().With("state", new Vector4(key.Item1 / 100f, key.Item2 / 60f, key.Item3 / 60f, key.Item4 / 20f))
                 .With("look", new Vector4(.0018f, lens ? .42f : 0, lens ? .05f : 0, 1.08f));
         }
-        return new Lens { Rows = 360, Screen = _postNow, Time = _tick / 60f };
+        return new Lens { Rows = Rows, Screen = _postNow, Time = _tick / 60f };
     }
 
     private void DrawDoors(Scene scene, Art art)

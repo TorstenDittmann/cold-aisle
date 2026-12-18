@@ -70,11 +70,12 @@ public sealed partial class ProjectGame
         // messages
         if (_toastT > 0 && _toast != "" && _endingLines == null)
         {
-            float tw = Math.Min(760, w - 80), rows = Glass.Rows(_toast, 17, tw);
-            float y = h - 170 - rows * Glass.Line(17);
+            float size = 17 * Captions;
+            float tw = Math.Min(760 * Captions, w - 80), rows = Glass.Rows(_toast, size, tw);
+            float y = h - 170 - rows * Glass.Line(size);
             float a = Math.Min(1, _toastT * 2);
-            g.Rect(w / 2 - tw / 2 - 16, y - 10, tw + 32, rows * Glass.Line(17) + 20, A(Shade, a));
-            g.Text(w / 2 - tw / 2, y, _toast, 17, A(Ink, a), tw, .5f);
+            g.Rect(w / 2 - tw / 2 - 16, y - 10, tw + 32, rows * Glass.Line(size) + 20, A(Shade, a));
+            g.Text(w / 2 - tw / 2, y, _toast, size, A(Ink, a), tw, .5f);
         }
         if (_notifyT > 0 && _notify != "")
             g.Text(w - 28, 52, _notify, 14, A(AmberInk, Math.Min(1, _notifyT * 2)), 0, 1);
@@ -94,9 +95,10 @@ public sealed partial class ProjectGame
             g.Rect(0, h - bar, w, bar, new(0, 0, 0, 1));
             if (_cine.Playing && _cine.Caption != "")
             {
-                float tw = Math.Min(820, w - 120);
-                float rows = Glass.Rows(_cine.Caption, 19, tw);
-                g.Text(w / 2 - tw / 2, h - bar - 26 - rows * Glass.Line(19), _cine.Caption, 19, Ink, tw, .5f);
+                float size = 19 * Captions;
+                float tw = Math.Min(820 * Captions, w - 120);
+                float rows = Glass.Rows(_cine.Caption, size, tw);
+                g.Text(w / 2 - tw / 2, h - bar - 26 - rows * Glass.Line(size), _cine.Caption, size, Ink, tw, .5f);
             }
             if (_cine.Playing && _cine.Age > .7f && !_cine.Skip)
                 g.Text(w - 28, h - 46, "SPACE  skip", 13, A(Dim, .8f), 0, 1);
@@ -110,8 +112,11 @@ public sealed partial class ProjectGame
             g.Text(w / 2, h * .42f, _card, 30, A(Ink, a), 0, .5f);
         }
         if (_endingLines != null) Ending(g, w, h);
-        if (!_started && !_cine.Playing && _endingLines == null && _act == 0)
+        if (!_started && !_cine.Playing && _endingLines == null && _act == 0 && _front == 0)
             g.Rect(0, 0, w, h, new(0, 0, 0, 1));
+        if (_paused) PauseGlass(g, w, h);
+        if (_front == 1) TitleGlass(g, w, h);
+        else if (_front == 2) CalibrationGlass(g, w, h);
 
         if (g.Build() is { } mesh) scene.Batches.Add(new(mesh, [new Instance(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Overlay });
     }

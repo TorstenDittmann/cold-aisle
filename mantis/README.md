@@ -101,6 +101,17 @@ After changing one, run this with `glslangValidator` and `spirv-cross` on `PATH`
 tools/shaders/prepare.sh
 ```
 
+## The title, the pause screen and what is kept
+
+Played in a browser from the page itself, the night opens on Godot's title over the drift down
+Zone A, with the brightness check before the first night. O pauses: only you stop, the building
+goes on, and the settings are `settings.gd`'s: brightness, look speed, invert, field of view, pixel
+size, caption size, and the volume of the whole and of the music, voice, effects and building.
+They are kept in the browser's local profile, with the endings you have seen and `story.gd`'s
+checkpoint at the start of each act, so the title offers to continue and, after an ending, to
+begin at any act. Replays, `--verify` and the playtests have no profile: they start the night at
+once with Godot's defaults, as Godot's test mode does.
+
 ## Where it still differs from Godot
 
 Everything the game decides is ported: the story, the figure, the air (`atmos.gd`), the things
@@ -112,9 +123,11 @@ are loops that fade and bend as in `sound.gd`. What is left:
 - Mantis's tone curve is not Godot's ACES, so mid-tones sit a little differently before the grade.
 - Godot's mist softens where it meets a wall or rack using the depth buffer. Mantis shaders cannot
   read depth, so a slice can show a straight edge where it cuts through something.
-- The settings menu (`settings.gd`: brightness, look speed, field of view, pixel size, captions and
-  volumes) and the touch controls are not ported yet. The Mantis player has its own sound and
-  input controls.
+- The touch controls (`touch.gd`) are not ported. Godot's fullscreen button is left to the Mantis
+  player, which has its own.
+- Pause is O (or START on a controller), since Mantis keeps Escape and P for the player. The
+  arrows move through the settings, as a controller's d-pad does in Godot. Godot's mouse sliders
+  and number keys for pixel size are not there.
 - The web build runs on the .NET interpreter. AOT is switched off in the Mantis web template
   (`WasmBuildNative=false`), so it needs an engine change.
 - Up to 17 loops can want to play in the halls at once, and Mantis plays 16. The steam's hiss

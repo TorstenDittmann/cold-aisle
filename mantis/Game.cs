@@ -28,7 +28,8 @@ public sealed partial class ProjectGame : CommandGame
     private static readonly Lazy<Replay<PlayerCommand>> _route = new(Route.Load, true);
     public override CommandBindings Bindings { get; } = CommandBindings.Default
         .Remap("KeyE", "KeyX", swap: true)
-        .Remap("KeyQ", "Tab", swap: true);
+        .Remap("KeyQ", "Tab", swap: true)
+        .Remap("Pause", "KeyO");
 
     public static Building World => _world.Value;
     private static readonly Lazy<Building> _world = new(() => new Building(), true);
@@ -92,7 +93,8 @@ public sealed partial class ProjectGame : CommandGame
         _feet = Vector3.Zero;
         _velocity = Vector2.Zero;
         _yaw = _pitch = _bob = _stride = _breath = _roll = _wake = _lean = 0;
-        _fov = 66;
+        ResetFront();
+        _fov = Fov0;
         _eye = EyeStand;
         _stamina = _battery = _iris = 1;
         _rest = _cut = _torchFlicker = _turned = _walked = 0;
@@ -118,13 +120,25 @@ public sealed partial class ProjectGame : CommandGame
         ResetHands();
         ResetStory();
         int act = Seed is >= 1 and <= 5 ? Seed : 0;
-        if (act > 0) StartAt(act);
-        else NewGame();
+        if (act > 0)
+        {
+            _front = 0;
+            StartAt(act);
+        }
+        else if (_front == 0) NewGame();
     }
 
     protected override void OnCommand(PlayerCommand command)
     {
         _tick++;
+        if (FrontTick(command))
+        {
+            _room = World.RoomAt(_feet);
+            Beds();
+            return;
+        }
+        // paused: the settings take the input, and you stand still while the building goes on
+        if (PauseTick(command)) command = default;
         var pressed = command.Pressed;
         bool leanTap = command.Lean != 0 && _leanAxis == 0;
         _leanAxis = (float)command.Lean;
@@ -136,8 +150,8 @@ public sealed partial class ProjectGame : CommandGame
         {
             if (!_frozen)
             {
-                _yaw = (float)Math.IEEERemainder(_yaw - command.LookX, Math.Tau);
-                _pitch = Math.Clamp(_pitch + (float)command.LookY, -1.45f, 1.45f);
+                _yaw = (float)Math.IEEERemainder(_yaw - command.LookX * Sens, Math.Tau);
+                _pitch = Math.Clamp(_pitch + (float)command.LookY * Sens * (Invert ? -1 : 1), -1.45f, 1.45f);
                 _turned += Abs((float)command.LookX) + Abs((float)command.LookY);
             }
             if ((pressed & Interact) != 0 && !_frozen) ToggleTorch();
@@ -270,7 +284,7 @@ public sealed partial class ProjectGame : CommandGame
         _eye = float.Lerp(_eye, _crouch ? EyeCrouch : EyeStand, 1 - Exp(-10 * Dt));
         _bob += Dt * ground * 3.4f;
         // the view widens a little at a jog, easing there as player.gd's camera does
-        _fov = float.Lerp(_fov, 66 + (_jog && GroundSpeed > 2.4f ? 5 : 0), 1 - Exp(-4 * Dt));
+        _fov = float.Lerp(_fov, Fov0 + (_jog && GroundSpeed > 2.4f ? 5 : 0), 1 - Exp(-4 * Dt));
         _breath += Dt * (1.5f + 1.2f * Math.Clamp(ground / JogSpeed, 0, 1));
         float side = Vector2.Dot(_velocity, new Vector2(Right.X, Right.Z));
         _roll = float.Lerp(_roll, -side / JogSpeed * .022f, 1 - Exp(-7 * Dt));
