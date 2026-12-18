@@ -275,7 +275,7 @@ public sealed partial class ProjectGame
         var eye = View().Eye;
         string bed = _silenced || _room == "" ? "" : _room == "plenum" ? "bed_plenum" : World.Rooms.TryGetValue(_room, out var r) ? r.Bed : "";
         if (_cine.Playing && !_started) bed = _room == "" ? "" : bed;
-        float hush = 1 - _duck;
+        float hush = (1 - _duck) * (1 - .6f * (_inHall ? Deadness(new(_hEye.X, _hEye.Z)) : 0));
 
         // the room's fans, where you stand
         _bedT -= Dt;

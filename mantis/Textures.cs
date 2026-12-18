@@ -138,6 +138,8 @@ public static class Textures
         var rng = new Random(seed);
         var unit = new int[H];          // machine index per row, -1 for a blanking panel
         var leds = new List<(int X, int Y, float R, float G, float B)>();
+        var blink = new List<(int X, int Y)>();
+        var rows = new List<int>();
         int y0 = 6, m = 0;
         while (y0 < H - 6)
         {
@@ -154,7 +156,8 @@ public static class Textures
                         : rng.NextSingle() switch { < .55f => (.15f, 1f, .35f), < .85f => (.5f, .75f, 1f), _ => (1f, .7f, .25f) };
                     leds.Add((W - 7 - k * 3, top + 1, r, g, b));
                 }
-                if (rng.NextSingle() < .5f) leds.Add((5, top + 1, .5f, .75f, 1f));
+                if (rng.NextSingle() < .5f) blink.Add((5, top + 1));   // activity: drawn blinking, by the game
+                rows.Add(top + 1);
             }
             m++;
             y0 = bottom;
@@ -174,6 +177,142 @@ public static class Textures
                 if (x >= l.X && x < l.X + 2 && y == l.Y) return (l.R, l.G, l.B, 1);
             return (0, 0, 0, 1);
         });
+        lock (Gate) Blinks[tex] = (blink.ToArray(), rows.ToArray());
         return new(Map(baseMap, false, true), Map(glow, false, true));
     }
+
+    public const int FrontW = 48, FrontH = 168;
+    private static readonly Dictionary<Tex, ((int X, int Y)[] Activity, int[] Rows)> Blinks = [];
+
+    /// <summary>The activity lights on a rack front, in texels, and the top row of each machine on it.</summary>
+    public static ((int X, int Y)[] Activity, int[] Rows) FrontLights(Tex tex)
+    {
+        For(tex);
+        lock (Gate) return Blinks[tex];
+    }
+
+    // ---------------------------------------------------------------- what the air does
+
+    private static float Smooth(float a, float b, float x)
+    {
+        float t = Math.Clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /// <summary>Soft value noise over a tile of the given period, 0..1.</summary>
+    private static float Soft(float x, float y, int period, int seed)
+    {
+        int x0 = (int)Floor(x), y0 = (int)Floor(y);
+        float fx = x - x0, fy = y - y0;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        float N(int i, int j) => Noise(((i % period) + period) % period, ((j % period) + period) % period, seed);
+        float a = N(x0, y0) + (N(x0 + 1, y0) - N(x0, y0)) * fx;
+        float b = N(x0, y0 + 1) + (N(x0 + 1, y0 + 1) - N(x0, y0 + 1)) * fx;
+        return a + (b - a) * fy;
+    }
+
+    private static float Fbm(float u, float v, int period, int seed) =>
+        .55f * Soft(u * period, v * period, period, seed) + .3f * Soft(u * period * 2, v * period * 2, period * 2, seed + 7)
+        + .15f * Soft(u * period * 4, v * period * 4, period * 4, seed + 13);
+
+    /// <summary>A slice of mist standing in the aisle: thin, uneven, thickest at knee height, fading at every edge.</summary>
+    public static Look Mist(int variant)
+    {
+        lock (Gate)
+        {
+            string key = "mist" + variant;
+            if (Cache.TryGetValue(key, out var look)) return look;
+            var a = Paint(64, 64, (x, y) =>
+            {
+                float u = x / 64f, v = y / 64f;
+                float n = Fbm(u, v, 4, 40 + variant * 3);
+                float edge = Smooth(0, .22f, u) * Smooth(1, .78f, u) * Smooth(0, .35f, v) * Smooth(1, .9f, v);
+                float low = .55f + .45f * Smooth(.2f, .85f, v);
+                return (1, 1, 1, Math.Clamp((n - .32f) * 1.6f, 0, 1) * edge * low * .32f);
+            });
+            look = new(Map(a, false), null, AlphaMode.Blend, true);
+            Cache[key] = look;
+            return look;
+        }
+    }
+
+    /// <summary>Cold air rising off a leaking tile: a column that widens and thins as it climbs.</summary>
+    public static Look Steam()
+    {
+        lock (Gate)
+        {
+            if (Cache.TryGetValue("steam", out var look)) return look;
+            var a = Paint(32, 64, (x, y) =>
+            {
+                float u = x / 32f, v = y / 64f;   // v 0 at the top
+                float up = 1 - v;
+                float width = .12f + .3f * up;
+                float across = 1 - Smooth(width * .4f, width, Abs(u - .5f));
+                float n = Fbm(u, v, 4, 91);
+                float alpha = across * Smooth(1, .85f, up) * Smooth(0, .25f, v) * (.35f + .65f * n) * .38f;
+                return (1, 1, 1, alpha);
+            });
+            look = new(new(a, 0, 33071, 10497, 9987, 9729), null, AlphaMode.Blend, true);
+            Cache["steam"] = look;
+            return look;
+        }
+    }
+
+    /// <summary>A bare wet footprint: heel, sole, five toes.</summary>
+    public static Look Print()
+    {
+        lock (Gate)
+        {
+            if (Cache.TryGetValue("print", out var look)) return look;
+            var a = Paint(32, 64, (x, y) =>
+            {
+                float u = (x + .5f) / 32f - .5f, v = (y + .5f) / 64f;   // v 0 at the toes
+                float d = 1;
+                // heel and ball, joined along the outside edge
+                d = Min(d, Ellipse(u + .02f, v - .8f, .17f, .13f));
+                d = Min(d, Ellipse(u - .02f, v - .42f, .25f, .17f));
+                d = Min(d, Ellipse(u + .1f, v - .6f, .1f, .16f));
+                for (int t = 0; t < 5; t++)
+                {
+                    float tx = -.17f + t * .085f + (t == 0 ? -.02f : 0), ty = .16f - (t == 0 ? .03f : 0) + t * t * .012f;
+                    float r = t == 0 ? .075f : .05f - t * .004f;
+                    d = Min(d, Ellipse(u - tx, v - ty, r, r * 1.15f));
+                }
+                float wet = Smooth(1.05f, .75f, d) * (.75f + .25f * Noise(x, y, 77));
+                return (1, 1, 1, wet * .85f);
+            });
+            look = new(Map(a, false), null, AlphaMode.Blend, true);
+            Cache["print"] = look;
+            return look;
+        }
+    }
+
+    private static float Ellipse(float x, float y, float rx, float ry) => Sqrt(x * x / (rx * rx) + y * y / (ry * ry));
+
+    /// <summary>Someone in the floor: a pale, upside-down figure, soft at the edges, the head nearest you.</summary>
+    public static Look Reflection()
+    {
+        lock (Gate)
+        {
+            if (Cache.TryGetValue("below", out var look)) return look;
+            var a = Paint(32, 128, (x, y) =>
+            {
+                float u = (x + .5f) / 32f - .5f, v = (y + .5f) / 128f;   // v 0 at the feet, 1 at the head
+                float d = 1;
+                foreach (float s in new[] { -1f, 1f }) d = Min(d, Box(u - s * .09f, v - .25f, .06f, .25f));   // legs
+                d = Min(d, Box(u, v - .66f, .2f, .17f));                                                       // body
+                foreach (float s in new[] { -1f, 1f }) d = Min(d, Box(u - s * .27f, v - .63f, .045f, .2f));   // arms
+                d = Min(d, Ellipse(u, v - .9f, .1f, .065f));                                                   // head
+                float body = Smooth(1.15f, .85f, d);
+                float ripple = .8f + .2f * Fbm((x + .5f) / 32f, v * 4, 4, 5);
+                return (1, 1, 1, body * ripple * Smooth(0, .08f, v) * .9f);
+            });
+            look = new(Map(a, false), null, AlphaMode.Blend, true);
+            Cache["below"] = look;
+            return look;
+        }
+    }
+
+    private static float Box(float x, float y, float hx, float hy) => Max(Abs(x) / hx, Abs(y) / hy);
 }

@@ -112,6 +112,8 @@ public sealed partial class ProjectGame : CommandGame
         ResetUi();
         ResetFigure();
         ResetSound();
+        ResetAir();
+        ResetHands();
         ResetStory();
         int act = Seed is >= 1 and <= 5 ? Seed : 0;
         if (act > 0) StartAt(act);
@@ -146,6 +148,8 @@ public sealed partial class ProjectGame : CommandGame
         Torch();
         Atmos();
         Figure();
+        Haunt();
+        HandsTick();
         StoryTick();
         RunScripts();
         Cine();
@@ -160,7 +164,7 @@ public sealed partial class ProjectGame : CommandGame
     }
 
     /// <summary>Whether play input reaches the technician: not in a cutscene, a fade or an ending.</summary>
-    private bool Controllable => !_cine.Playing && !_ended && !_hold && _lid < .5f && !_busyInput;
+    private bool Controllable => !_cine.Playing && !_ended && !_hold && !_handHold && _lid < .5f && !_busyInput;
 
     // ---------------------------------------------------------------- moving
 
@@ -228,6 +232,21 @@ public sealed partial class ProjectGame : CommandGame
         var input = _frozen ? Vector2.Zero : new Vector2((float)command.MoveX, (float)command.MoveY);
         if (input.LengthSquared() > 1) input = Vector2.Normalize(input);
         var dir3 = Right * input.X + Flat * input.Y;
+        if (_walkTo is { } walkTo)
+        {
+            // stepping up to something at arm's length
+            var gap = new Vector3(walkTo.X - _feet.X, 0, walkTo.Z - _feet.Z);
+            if (gap.Length() < .06f)
+            {
+                _walkTo = null;
+                dir3 = Vector3.Zero;
+            }
+            else
+            {
+                dir3 = Vector3.Normalize(gap) * Min(1, gap.Length() / .25f + .25f);
+                speed = Min(speed, WalkSpeed);
+            }
+        }
         var want = new Vector2(dir3.X, dir3.Z) * speed;
         var delta = want - _velocity;
         float change = 14 * Dt;
@@ -315,6 +334,7 @@ public sealed partial class ProjectGame : CommandGame
         bool perforated = _room.StartsWith("hall_");
         string name = perforated ? $"step_p{_rng.Next(3)}" : $"step_s{_rng.Next(5)}";
         Sfx(name, _crouch ? -14 : _jog ? -4 : -9);
+        OnStep();
     }
 
     /// <summary>Put the technician somewhere, facing yaw, as build.gd's spots do.</summary>
@@ -434,21 +454,13 @@ public sealed partial class ProjectGame : CommandGame
         if (_target == null || _busy) return;
         if (_target.StartsWith("door:"))
         {
-            string id = _target[5..];
-            Run(Swipe(id), false);
+            if (_handsBusy) return;
+            Run(Swipe(_target[5..]), false);
             return;
         }
-        OnUse(_target);
-    }
-
-    /// <summary>The hand goes out with the badge, it touches the reader, then the door decides.</summary>
-    private IEnumerator<W> Swipe(string id)
-    {
-        _busyInput = true;
-        Sfx("cloth0", -12);
-        yield return W.Real(.35f);
-        _busyInput = false;
-        Badge(Array.FindIndex(World.Doors.ToArray(), d => d.Id == id));
+        if (_handsBusy) return;
+        if (HandsWant(_target)) Run(HandAct(_target, World.Uses[_target].Centre), false);
+        else OnUse(_target);
     }
 
     // ---------------------------------------------------------------- doors
@@ -609,6 +621,12 @@ public sealed partial class ProjectGame : CommandGame
             ["flags"] = new JsonArray(_flags.Order().Select(n => (JsonNode)n).ToArray()),
             ["jobs"] = new JsonArray(_jobs.Select(n => (JsonNode)n).ToArray()),
             ["queue"] = _queue.Count, ["ended"] = _ended, ["ending"] = _endingKind, ["objective"] = Objective()
+        },
+        ["air"] = new JsonObject
+        {
+            ["dread"] = Q(_dread), ["out"] = _out.Count(o => o), ["dying"] = _dying.Count, ["watch"] = _watch, ["pacing"] = _pacing,
+            ["moment"] = _unc, ["seen"] = new JsonArray(_uncCount.OrderBy(k => k.Key).Select(k => (JsonNode)$"{k.Key}:{k.Value}").ToArray()),
+            ["desk"] = Q(_deskYaw), ["hands"] = _handsBusy ? _right.Pose : ""
         },
         ["figure"] = new JsonObject
         {

@@ -60,7 +60,7 @@ public sealed partial class ProjectGame
     /// is teleported and no story function is called, so a wall in the wrong place, a prompt out
     /// of reach or a door that will not open stops it. Returns the inputs and what went wrong.
     /// </summary>
-    public static (List<ScheduledInput<PlayerCommand>> Inputs, string? Failure, ProjectGame Game) Playtest(string ending, int limit = 60 * 60 * 60, Action<string>? log = null)
+    public static (List<ScheduledInput<PlayerCommand>> Inputs, string? Failure, ProjectGame Game) Playtest(string ending, int limit = 60 * 60 * 60, Action<string>? log = null, Action<ProjectGame>? watch = null)
     {
         var game = new ProjectGame();
         game.Reset();
@@ -70,10 +70,15 @@ public sealed partial class ProjectGame
         {
             if (game.IsComplete || game.Tick >= limit) break;
             game.StepCommand(command);
+            watch?.Invoke(game);
             if (command != default) inputs.Add(new(game.Tick, command));
         }
         // let the ending play out
-        while (!game.IsComplete && game.Tick < limit && bot.Failure == null) game.StepCommand(default);
+        while (!game.IsComplete && game.Tick < limit && bot.Failure == null)
+        {
+            game.StepCommand(default);
+            watch?.Invoke(game);
+        }
         string? failure = bot.Failure ?? (game.IsComplete ? null : "ran out of time");
         // mark the end, so a plain replay runs until the ending has played
         if (failure == null && (inputs.Count == 0 || inputs[^1].Tick < game.Tick)) inputs.Add(new(game.Tick, new PlayerCommand(Released: Jump)));
@@ -258,7 +263,7 @@ public sealed partial class ProjectGame
             yield return Tick(new(Released: b));
         }
 
-        private bool Blocked => _g._frozen || _g._busy || _g._busyInput || _g._cine.Playing || !_g.Controllable;
+        private bool Blocked => _g._frozen || _g._busy || _g._busyInput || _g._handHold || _g._handsBusy || _g._cine.Playing || !_g.Controllable;
 
         private IEnumerable<PlayerCommand> ReadyToMove()
         {
@@ -336,7 +341,7 @@ public sealed partial class ProjectGame
                 }
                 foreach (var c in Press(Use)) yield return c;
                 foreach (var c in Wait(.3f)) yield return c;
-                while (_g._busyInput) yield return Tick();
+                while (_g._handsBusy) yield return Tick();   // the card goes into the reader and comes out again
                 foreach (var c in Wait(.2f)) yield return c;
                 if (d.Target >= 1) break;
             }
@@ -494,7 +499,7 @@ public sealed partial class ProjectGame
                     }
                     foreach (var c in Press(Use)) yield return c;
                     foreach (var c in Wait(.1f)) yield return c;
-                    while (_g._busyInput) yield return Tick();
+                    while (_g._handHold || _g._busyInput) yield return Tick();
                     foreach (var c in Wait(.4f)) yield return c;
                     break;
                 }

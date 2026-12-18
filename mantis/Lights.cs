@@ -61,10 +61,12 @@ public sealed partial class ProjectGame
     {
         var s = World.Strips[i];
         if (!_stripOn[i] || !RoomLit(s.HallB ? "hall_b" : "hall_a") || _hallDead[s.HallB ? 1 : 0]) return 0;
-        float ph = Hash(i * 3.17f);
-        if (ph > .12f + .1f * _dread) return 1;
-        float t = _tick / 60f;
-        bool fit = Hash(Floor(t * .4f + ph * 10) + ph) > .62f - .25f * _dread;
+        if (_stripBusy.Length > i && _stripBusy[i]) return _busyGain[i];
+        if (_out.Length > i && _out[i]) return 0;
+        if (!Air.Sick[i]) return 1;
+        // steady for a while, then a fit of flicker
+        float ph = Air.Ph[i], t = _tick / 60f;
+        bool fit = Hash(Floor(t * .4f + ph) + ph) > .62f - .25f * _dread;
         if (!fit) return 1;
         return Hash(Floor(t * 17) * .731f + ph) > .42f ? 1 : .12f;
     }

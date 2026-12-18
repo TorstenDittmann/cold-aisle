@@ -320,6 +320,12 @@ public sealed partial class ProjectGame
                 var lift = CreateTranslation(0, _shutter * 2.55f, 0);
                 foreach (var b in batches) scene.Batches.Add(new(b.Mesh, [new Instance(lift, Vector4.One)]) { Passes = RenderPass.Color });
             }
+            else if (prop == "desk_chair" && _deskYaw != DeskChairYaw)
+            {
+                // the chair at the security desk, turned about its own post
+                var turn = CreateTranslation(-DeskChair) * CreateRotationY(_deskYaw - DeskChairYaw) * CreateTranslation(DeskChair);
+                foreach (var b in batches) scene.Batches.Add(new(b.Mesh, b.Instances.Select(i => i with { Model = i.Model * turn }).ToArray()) { Passes = RenderPass.Color });
+            }
             else scene.Batches.AddRange(batches);
         }
         DrawDoors(scene, art);
@@ -332,6 +338,8 @@ public sealed partial class ProjectGame
         }
         if (_figActive && (_room == "hall_b" || _cine.Playing) && !_cctvOpen) DrawFigure(scene, art, _figPos, _figYaw, _figRoll, _figWalk, _figPhase, _figHunch, _figReach, _figLook);
         if (_cctvOpen && _twinOn) DrawFigure(scene, art, _twinPos, PI, 0, .3f, _tick * .05f, .2f, 0, _twinLook);
+        DrawAir(scene, art, eye);
+        DrawHands(scene, aspect);
         DrawGlass(scene, aspect);
         return scene;
     }
@@ -362,6 +370,7 @@ public sealed partial class ProjectGame
             var s = World.Strips[i];
             Consider(StripLight(s), s.HallB ? Lin3(.78f, .95f, .92f) : Cool, s.Full * g, 7.5f);
         }
+        RedLights(eye, Consider);
         if (_pulseGain > .01f && _pulseZ > -50)
             _lightPick.Add((1000, LocalLight.Point(new(FigAx(FigNearest(_feet.X)), 2.3f, _pulseZ), Teal * 9 * _pulseGain, 8)));
         _lightPick.Sort((a, b) => b.Score.CompareTo(a.Score));
@@ -376,8 +385,9 @@ public sealed partial class ProjectGame
         if (fill) result[n++] = LocalLight.Point(eye + new Vector3(0, .3f, 0), Lin3(.5f, .9f, .85f) * 1.6f * Pi, 6.5f);
         if (torch > 0)
         {
-            var from = Eye + Right * .18f - new Vector3(0, .16f, 0) + Flat * .1f;
-            result[n++] = LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 34 * torch, 18, Forward, .28f, .6f);
+            // the beam leaves the lens in your left hand, so it bobs and lags with the hand
+            var (from, dir) = TorchBeam();
+            result[n++] = LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 34 * torch, 18, dir, .28f, .6f);
         }
         for (int i = 0; n < result.Length; i++) result[n++] = _lightPick[i].Light;
         return result;

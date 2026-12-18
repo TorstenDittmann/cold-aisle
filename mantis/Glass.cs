@@ -20,8 +20,16 @@ public sealed class Glass
     private readonly List<uint> _i = [];
     private static readonly Vector2 White = new(1.5f / AtlasW, 1.5f / AtlasH);
 
+    /// <summary>Where the drawing lands and how big: the handheld's screen draws itself at its own size
+    /// and is then laid over the device in the hand.</summary>
+    public Vector2 Origin { get; set; }
+    public float Scale { get; set; } = 1;
+    public float Alpha { get; set; } = 1;
+
     public void Begin(float aspect)
     {
+        Origin = Vector2.Zero;
+        Scale = Alpha = 1;
         Width = Height * aspect;
         _v.Clear();
         _i.Clear();
@@ -36,7 +44,12 @@ public sealed class Glass
 
     private void Quad(float x, float y, float w, float h, Vector4 colour, Vector2 uv0, Vector2 uv1)
     {
+        colour.W *= Alpha;
         if (colour.W <= 0 || w <= 0 || h <= 0) return;
+        x = Origin.X + x * Scale;
+        y = Origin.Y + y * Scale;
+        w *= Scale;
+        h *= Scale;
         uint b = (uint)_v.Count;
         Vector3 P(float px, float py) => new(px / Width * 2 - 1, 1 - py / Height * 2, 0);
         _v.Add(new(P(x, y), Vector3.Zero, colour, uv0));
@@ -44,6 +57,39 @@ public sealed class Glass
         _v.Add(new(P(x + w, y + h), Vector3.Zero, colour, uv1));
         _v.Add(new(P(x, y + h), Vector3.Zero, colour, new(uv0.X, uv1.Y)));
         _i.AddRange([b, b + 1, b + 2, b, b + 2, b + 3]);
+    }
+
+    /// <summary>The lens darkening towards its edges: rings of black that thicken from the middle out,
+    /// as post.gdshader's smoothstep(0.3, 1.1, distance) does.</summary>
+    public void Vignette(float strength)
+    {
+        if (strength <= 0) return;
+        const int Seg = 40;
+        float[] radii = [.3f, .45f, .6f, .75f, .9f, 1.1f, 2.2f];
+        Vector3 P(float px, float py) => new(px / Width * 2 - 1, 1 - py / Height * 2, 0);
+        float cx = Width / 2, cy = Height / 2;
+        for (int ring = 0; ring + 1 < radii.Length; ring++)
+        {
+            uint b = (uint)_v.Count;
+            for (int k = 0; k < 2; k++)
+            {
+                float r = radii[ring + k];
+                float t = Math.Clamp((r - .3f) / .8f, 0, 1);
+                float a = t * t * (3 - 2 * t) * strength;
+                // distance is measured in screen heights, after the 1.15 of the shader
+                float px = r / 1.15f * Height;
+                for (int i = 0; i <= Seg; i++)
+                {
+                    float ang = i * MathF.Tau / Seg;
+                    _v.Add(new(P(cx + MathF.Cos(ang) * px, cy + MathF.Sin(ang) * px), Vector3.Zero, new(0, 0, 0, a * Alpha), White));
+                }
+            }
+            for (uint i = 0; i < Seg; i++)
+            {
+                uint i0 = b + i, i1 = b + i + 1, o0 = b + Seg + 1 + i, o1 = o0 + 1;
+                _i.AddRange([i0, o0, i1, i1, o0, o1]);
+            }
+        }
     }
 
     public void Rect(float x, float y, float w, float h, Vector4 colour) => Quad(x, y, w, h, colour, White, White);

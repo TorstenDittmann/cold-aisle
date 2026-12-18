@@ -19,6 +19,12 @@ public sealed partial class ProjectGame
         var g = _glass;
         g.Begin(aspect);
         float w = g.Width, h = Glass.Height;
+        // the lens: darker at its edges as the night goes on, and a fine grain over everything
+        if (!_cctvOpen && (_started || _cine.Playing))
+        {
+            g.Vignette(.42f + .2f * _dread);
+            FilmGrain(g, w, h, .05f + .05f * _dread);
+        }
 
         if (_cctvOpen) Cctv(g, w, h);
         bool play = !_cine.Playing && _endingLines == null && _started;
@@ -63,7 +69,7 @@ public sealed partial class ProjectGame
             string hint = HintText();
             if (hint != "") g.Text(28, h - 52, hint, 14, A(Ink, Math.Min(1, _hintT * 2)));
         }
-        if (play && _handheldUp) Handheld(g, w, h);
+        if (play && _rise > 0) Handheld(g, w, h);
         if (_terminal.Open) TerminalGlass(g, w, h);
 
         // messages
@@ -122,6 +128,21 @@ public sealed partial class ProjectGame
         if (g.Build() is { } mesh) scene.Batches.Add(new(mesh, [new Instance(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Overlay });
     }
 
+    /// <summary>Film grain on the big-pixel grid, changing twelve times a second.</summary>
+    private void FilmGrain(Glass g, float w, float h, float k)
+    {
+        uint seed = (uint)(_tick / 5) * 2246822519u + 7;
+        for (int i = 0; i < 700; i++)
+        {
+            seed = seed * 1664525 + 1013904223;
+            float x = (seed >> 8) % 10000 / 10000f * w;
+            seed = seed * 1664525 + 1013904223;
+            float y = (seed >> 8) % 10000 / 10000f * h;
+            float v = (seed >> 4) % 100 / 100f;
+            g.Rect(MathF.Floor(x / 3) * 3, MathF.Floor(y / 3) * 3, 3, 3, v > .5f ? new(1, 1, 1, k * (v - .5f)) : new(0, 0, 0, k * (.5f - v) * 2));
+        }
+    }
+
     private void Grain(Glass g, float w, float h, float k)
     {
         uint seed = (uint)_tick * 2654435761u;
@@ -157,8 +178,14 @@ public sealed partial class ProjectGame
 
     private void Handheld(Glass g, float w, float h)
     {
-        float pw = 420, ph = 600, x = w - pw - 40, y = h - ph - 30;
-        g.Rect(x - 10, y - 10, pw + 20, ph + 20, new(.05f, .055f, .06f, .96f));
+        // the screen is drawn at its own size, 400 by 600, and laid exactly over the device in your hand
+        const float pw = 400, ph = 600;
+        float x = 0, y = 0;
+        var (sx, sy, sw, alpha) = DeviceScreen(w / h);
+        if (alpha <= 0) return;
+        g.Origin = new(sx, sy);
+        g.Scale = sw / pw;
+        g.Alpha = alpha;
         g.Rect(x, y, pw, ph, new(.015f, .02f, .025f, .97f));
         // the tabs
         float tx = x + 12;
@@ -188,6 +215,8 @@ public sealed partial class ProjectGame
             g.Text(bx, by, text, size, Ink, bw);
         }
         g.Text(x + 14, y + ph - 26, $"[color=#7f8791]{Clock(_clock)}   R  next page   Q  put away[/color]", 12, Ink);
+        g.Origin = Vector2.Zero;
+        g.Scale = g.Alpha = 1;
     }
 
     private string PageText()

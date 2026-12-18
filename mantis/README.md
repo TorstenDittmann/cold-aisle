@@ -6,6 +6,8 @@ knows where you will go, the handheld, the consoles, the figure in Zone B and al
 
 ![Zone A, the gas countdown](docs/gas.jpg)
 
+![Under the floor, the torch in your left hand](docs/plenum-torch.jpg)
+
 Every rule runs in `OnCommand` at 60 ticks a second from seeded state, so a night can be
 replayed exactly, stopped at any tick and inspected as JSON, and checked without a screen.
 
@@ -49,9 +51,10 @@ stops it.
 ```sh
 dotnet run --project tools/Playtest -- all            # comply, defy and stay
 dotnet run --project tools/Playtest -- comply --write # record the shipped route again
+dotnet run --project tools/Playtest -- comply --air   # print what the air and the uncanny do, and when
 ```
 
-The comply run is the recorded route in `Assets/route.txt.gz` (about 10 minutes of play),
+The comply run is the recorded route in `Assets/route.txt.gz` (about 13 minutes of play),
 which is what `mantis run` and the web build's replay play back. Record it again after any
 change to the rules, or the replay will drift.
 
@@ -63,7 +66,10 @@ change to the rules, or the replay will drift.
 | `player.gd`, `door.gd` | `Game.cs`: a 0.28 m capsule in plan, sliding round corners |
 | `story.gd` (await) | `Story.cs`: coroutines (`Co.cs`) that wait on game time, not wall time |
 | `figure.gd` | `Figure.cs`, drawn as a black silhouette |
-| `sound.gd`, `atmos.gd` | `Sounds.cs`: beds, score, pulse, breath, far noises, voice lines |
+| `sound.gd` | `Sounds.cs`: beds, score, pulse, breath, far noises, voice lines |
+| `atmos.gd` | `Haunt.cs`, `HauntDraw.cs`: failing and sick tubes, cascades, dead racks, mist, cold air, cables, red lamps, rack doors, relays, fan hums, the pacer, echoes, the watcher |
+| `uncanny.gd` | `Uncanny.cs`: the chair, the reflection, the corridor, the prints, the camera feed, the desk chair |
+| `hands.gd` | `Hands.cs`, `HandsDraw.cs`: the sculpted hands, the badge card, the torch in the left fist, the handheld tablet |
 | `handheld.gd`, `terminal.gd`, `cctv.gd`, `cine.gd` | `Ui.cs`, `Hud.cs`, `Glass.cs` |
 | `bot.gd` | `Route.cs`, `tools/Playtest` |
 
@@ -71,13 +77,20 @@ Assets come from the Godot project: `tools/convert_models.py` bakes the GLB mode
 fits and tints, `tools/convert_audio.sh` turns the Ogg files into 24 kHz IMA ADPCM WAV, and
 `tools/font_atlas.py` bakes IBM Plex Mono into `Assets/ui/font.png`.
 
-## What is simpler than in Godot
+## Where it still differs from Godot
 
-- Surfaces are painted in code (`Textures.cs`) rather than shaded: no fog, haze, steam,
-  reflections or the pixel lens.
-- Mantis lights four local sources at a time: the torch, a fill light in the big rooms, and the
-  nearest few fittings or strips. Far parts of the halls are lit only by rack LEDs.
-- Sound is one-shot voices: beds and score are replayed as each pass ends, and nothing is
-  pitched.
-- The hands and the badge are not drawn; the handheld is a panel on the glass.
-- The security cameras show the camera's view full screen instead of a monitor wall.
+Everything the game decides is ported: the story, the figure, the air (`atmos.gd`), the things
+that should not be there (`uncanny.gd`) and the hands (`hands.gd`), with the same timings. What is
+left is what the engine cannot draw or play yet, and is being added to Mantis:
+
+- Four local lights at a time: the torch, a fill light in the big rooms, and the nearest few
+  fittings, strips or red lamps. A chair or a figure under a strip further off can sit in the dark.
+- No fog and no screen pass, so no haze in the lit air and no pixel lens. The lens is approximated
+  on the glass: a vignette that deepens with the night, and film grain. The colour grade, the
+  dither and the fringing need a screen pass.
+- Rack fronts are painted images with blinking activity and fault lights drawn over the racks near
+  you, instead of the procedural shader.
+- Sound is one-shot voices: loops are replayed as each pass ends, and nothing is pitched or faded
+  mid-play.
+- The security cameras show the camera's view full screen instead of a monitor wall, which needs
+  rendering to a texture.

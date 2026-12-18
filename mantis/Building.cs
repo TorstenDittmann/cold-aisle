@@ -47,6 +47,8 @@ public sealed class Building
     public Dictionary<string, PhysicsBox> PropSolids { get; } = [];
     public List<LightSource> Lights { get; } = [];
     public List<Strip> Strips { get; } = [];
+    /// <summary>Every rack front in the halls, for the lights on them that blink.</summary>
+    public List<(Matrix4x4 World, Tex Tex, bool HallB)> Fronts { get; } = [];
     public List<Piece> Pieces { get; } = [];
     public List<Label> Labels { get; } = [];
     public List<(Vector3 A, Vector3 B)> Fibre { get; } = [];
@@ -676,8 +678,10 @@ public sealed class Building
                 }
                 var turn = CreateRotationY(skew);
                 Box(new(cx + side * (RowX + back), RackH / 2, z), new(RackD, RackH, RackW - .012f), body, turn);
-                Plate(new(cx + side * (FrontX - .008f + back), RackH / 2, z), new(RackW, RackH),
-                    Front(jig.Next(4), isB), -side * PI / 2 + skew);
+                var front = Front(jig.Next(4), isB);
+                var at = new Vector3(cx + side * (FrontX - .008f + back), RackH / 2, z);
+                Plate(at, new(RackW, RackH), front, -side * PI / 2 + skew);
+                Fronts.Add((CreateScale(RackW, RackH, 1) * CreateRotationY(-side * PI / 2 + skew) * CreateTranslation(at), front.Tex, isB));
                 if (story && i % 4 == 2 || !story && i % 10 == 2 || story && !isB && i == 7)
                 {
                     char letter = RowLetter(a, side);
