@@ -1,0 +1,5 @@
+bin/
+obj/
+Mantis.local.props
+artifacts/
+*.trace.json
