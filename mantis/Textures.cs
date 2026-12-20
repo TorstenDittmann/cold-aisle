@@ -216,28 +216,6 @@ public static class Textures
         .55f * Soft(u * period, v * period, period, seed) + .3f * Soft(u * period * 2, v * period * 2, period * 2, seed + 7)
         + .15f * Soft(u * period * 4, v * period * 4, period * 4, seed + 13);
 
-    /// <summary>Cold air rising off a leaking tile: a column that widens and thins as it climbs.</summary>
-    public static Look Steam()
-    {
-        lock (Gate)
-        {
-            if (Cache.TryGetValue("steam", out var look)) return look;
-            var a = Paint(32, 64, (x, y) =>
-            {
-                float u = x / 32f, v = y / 64f;   // v 0 at the top
-                float up = 1 - v;
-                float width = .12f + .3f * up;
-                float across = 1 - Smooth(width * .4f, width, Abs(u - .5f));
-                float n = Fbm(u, v, 4, 91);
-                float alpha = across * Smooth(1, .85f, up) * Smooth(0, .25f, v) * (.35f + .65f * n) * .38f;
-                return (1, 1, 1, alpha);
-            });
-            look = new(new(a, 0, 33071, 10497, 9987, 9729), null, AlphaMode.Blend, true);
-            Cache["steam"] = look;
-            return look;
-        }
-    }
-
     /// <summary>A bare wet footprint: heel, sole, five toes.</summary>
     public static Look Print()
     {

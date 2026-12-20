@@ -343,6 +343,7 @@ public sealed partial class ProjectGame
         if (_figActive && (_room == "hall_b" || _cine.Playing) && !_cctvOpen) DrawFigure(scene, art, _figPos, _figYaw, _figRoll, _figWalk, _figPhase, _figHunch, _figReach, _figLook);
         if (_cctvOpen && _twinOn) DrawFigure(scene, art, _twinPos, PI, 0, .3f, _tick * .05f, .2f, 0, _twinLook);
         DrawAir(scene, art, eye, Vector3.Normalize(at - eye));
+        DrawFigureHaze(scene, eye, fov, aspect);
         if (!_cctvOpen) DrawHands(scene, aspect);
         DrawGlass(scene, aspect);
         return scene;

@@ -5,9 +5,10 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>
-/// Text and flat shapes on the glass in front of the scene, set in IBM Plex Mono from
-/// Assets/ui/font.png. Coordinates are pixels of a screen 720 high; text understands the
-/// little markup the story writes: [b], [color=#rrggbb] and [s].
+/// Text and flat shapes on the glass in front of the scene, set in the game's own IBM Plex Mono
+/// (Assets/fonts) and drawn through a Mantis HUD. Coordinates are pixels of a screen 720 high;
+/// text understands the little markup the story writes: [b], [color=#rrggbb] and [s]. The
+/// pixel atlas in Assets/ui/font.png still letters the signs in the world.
 /// </summary>
 public sealed class Glass
 {
@@ -16,9 +17,19 @@ public sealed class Glass
     public const float Height = 720;
 
     public float Width { get; private set; } = 1280;
-    private readonly List<Vertex> _v = [];
-    private readonly List<uint> _i = [];
     private static readonly Vector2 White = new(1.5f / AtlasW, 1.5f / AtlasH);
+    private readonly Hud _hud = new(1, Height, White);
+    private static readonly Typeface Plex = LoadPlex();
+
+    private static Typeface LoadPlex()
+    {
+        Font Face(string name)
+        {
+            using var s = typeof(Glass).Assembly.GetManifestResourceStream("Assets/fonts/" + name)!;
+            return Font.Load(s);
+        }
+        return new Typeface(new FontFamily(Face("IBMPlexMono-Regular.ttf"), Face("IBMPlexMono-Medium.ttf")));
+    }
 
     /// <summary>Where the drawing lands and how big: the handheld's screen draws itself at its own size
     /// and is then laid over the device in the hand.</summary>
@@ -30,9 +41,8 @@ public sealed class Glass
     {
         Origin = Vector2.Zero;
         Scale = Alpha = 1;
-        Width = Height * aspect;
-        _v.Clear();
-        _i.Clear();
+        _hud.Begin(aspect);
+        Width = _hud.Width;
     }
 
     public static (float U0, float V0, float U1, float V1) Glyph(char c)
@@ -42,57 +52,14 @@ public sealed class Glass
         return (x / AtlasW, y / AtlasH, (x + CellW) / AtlasW, (y + CellH) / AtlasH);
     }
 
-    private void Quad(float x, float y, float w, float h, Vector4 colour, Vector2 uv0, Vector2 uv1)
+    private void Quad(float x, float y, float w, float h, Vector4 colour)
     {
         colour.W *= Alpha;
         if (colour.W <= 0 || w <= 0 || h <= 0) return;
-        x = Origin.X + x * Scale;
-        y = Origin.Y + y * Scale;
-        w *= Scale;
-        h *= Scale;
-        uint b = (uint)_v.Count;
-        Vector3 P(float px, float py) => new(px / Width * 2 - 1, 1 - py / Height * 2, 0);
-        _v.Add(new(P(x, y), Vector3.Zero, colour, uv0));
-        _v.Add(new(P(x + w, y), Vector3.Zero, colour, new(uv1.X, uv0.Y)));
-        _v.Add(new(P(x + w, y + h), Vector3.Zero, colour, uv1));
-        _v.Add(new(P(x, y + h), Vector3.Zero, colour, new(uv0.X, uv1.Y)));
-        _i.AddRange([b, b + 1, b + 2, b, b + 2, b + 3]);
+        _hud.Fill(new(Origin.X + x * Scale, Origin.Y + y * Scale, w * Scale, h * Scale), colour);
     }
 
-    /// <summary>The lens darkening towards its edges: rings of black that thicken from the middle out,
-    /// as post.gdshader's smoothstep(0.3, 1.1, distance) does.</summary>
-    public void Vignette(float strength)
-    {
-        if (strength <= 0) return;
-        const int Seg = 40;
-        float[] radii = [.3f, .45f, .6f, .75f, .9f, 1.1f, 2.2f];
-        Vector3 P(float px, float py) => new(px / Width * 2 - 1, 1 - py / Height * 2, 0);
-        float cx = Width / 2, cy = Height / 2;
-        for (int ring = 0; ring + 1 < radii.Length; ring++)
-        {
-            uint b = (uint)_v.Count;
-            for (int k = 0; k < 2; k++)
-            {
-                float r = radii[ring + k];
-                float t = Math.Clamp((r - .3f) / .8f, 0, 1);
-                float a = t * t * (3 - 2 * t) * strength;
-                // distance is measured in screen heights, after the 1.15 of the shader
-                float px = r / 1.15f * Height;
-                for (int i = 0; i <= Seg; i++)
-                {
-                    float ang = i * MathF.Tau / Seg;
-                    _v.Add(new(P(cx + MathF.Cos(ang) * px, cy + MathF.Sin(ang) * px), Vector3.Zero, new(0, 0, 0, a * Alpha), White));
-                }
-            }
-            for (uint i = 0; i < Seg; i++)
-            {
-                uint i0 = b + i, i1 = b + i + 1, o0 = b + Seg + 1 + i, o1 = o0 + 1;
-                _i.AddRange([i0, o0, i1, i1, o0, o1]);
-            }
-        }
-    }
-
-    public void Rect(float x, float y, float w, float h, Vector4 colour) => Quad(x, y, w, h, colour, White, White);
+    public void Rect(float x, float y, float w, float h, Vector4 colour) => Quad(x, y, w, h, colour);
 
     public void Frame(float x, float y, float w, float h, float t, Vector4 colour)
     {
@@ -106,19 +73,17 @@ public sealed class Glass
     public static float Line(float size) => size * 1.3f;
 
     /// <summary>One run of plain text from its top-left corner. Returns the width drawn.</summary>
-    public float Run(float x, float y, string text, float size, Vector4 colour, bool strike = false)
+    public float Run(float x, float y, string text, float size, Vector4 colour, bool strike = false, bool bold = false)
     {
-        float adv = Advance(size), ch = size * CellH / Em, cw = size * CellW / Em;
-        float dy = (Line(size) - ch) / 2;
-        for (int i = 0; i < text.Length; i++)
+        float width = text.Length * Advance(size);
+        var c = colour with { W = colour.W * Alpha };
+        if (c.W > 0 && text.Trim().Length > 0)
         {
-            if (text[i] != ' ')
-            {
-                var (u0, v0, u1, v1) = Glyph(text[i]);
-                Quad(x + i * adv - (cw - adv) / 2, y + dy, cw, ch, colour, new(u0, v0), new(u1, v1));
-            }
+            // Plex Mono advances .6 em; the glass keeps its own narrower cell, so every layout is unchanged
+            float k = size * Scale;
+            var style = new TextStyle(Plex, k) { Color = c, LineHeight = 1.3f, LetterSpacing = Advance(k) - .6f * k, Weight = bold ? 500 : 400 };
+            _hud.Text(Origin.X + x * Scale, Origin.Y + y * Scale, text, style);
         }
-        float width = text.Length * adv;
         if (strike) Rect(x, y + Line(size) * .52f, width, Math.Max(1, size * .07f), colour);
         return width;
     }
@@ -166,8 +131,7 @@ public sealed class Glass
                 foreach (var s in row)
                 {
                     var c = s.Bold ? Vector4.Min(Vector4.One, s.Colour * new Vector4(1.15f, 1.15f, 1.15f, 1)) : s.Colour;
-                    left += Run(left, y, s.Text, size, c, s.Strike);
-                    if (s.Bold) Run(left - s.Text.Length * adv + .6f, y, s.Text, size, c);
+                    left += Run(left, y, s.Text, size, c, s.Strike, s.Bold);
                 }
                 y += line;
             }
@@ -270,5 +234,5 @@ public sealed class Glass
         return rows;
     }
 
-    public Mesh? Build() => _v.Count == 0 ? null : new Mesh(_v.ToArray(), _i.ToArray());
+    public void AppendTo(Scene scene) => _hud.AppendTo(scene);
 }

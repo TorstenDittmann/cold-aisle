@@ -12,11 +12,11 @@ cp "$here"/*.glsl "$here/prepare.json" "$work/Art/"
 echo '{}' > "$work/Assets/manifest.json"
 cat > "$work/Game.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>
   <ItemGroup><ProjectReference Include="$MANTIS_ROOT/src/Mantis.Game/Mantis.Game.csproj" /></ItemGroup>
 </Project>
 XML
-dotnet "$MANTIS_ROOT/src/Mantis.Cli/bin/Release/net10.0/mantis.dll" prepare --project "$work" >/dev/null
+dotnet "$MANTIS_ROOT/src/Mantis.Cli/bin/Release/net11.0/mantis.dll" prepare --project "$work" >/dev/null
 rm -f "$game"/Assets/Prepared/*.surface "$game"/Assets/Prepared/*.screen
 cp "$work"/Assets/Prepared/*.surface "$work"/Assets/Prepared/*.screen "$game/Assets/Prepared/"
 python3 - "$game/Assets/manifest.json" "$work/Assets/manifest.json" <<'PY'

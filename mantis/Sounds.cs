@@ -7,17 +7,16 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>
-/// The recordings in Assets/audio, stored as 24 kHz mono IMA ADPCM WAV and decoded on first
-/// use. Lengths are read from the header alone, so headless runs never decode anything.
+/// The game's own Ogg Vorbis recordings in Assets/audio, read by Mantis: loading reads only their
+/// headers, so headless runs never decode anything, and a clip decodes on its first playback.
 /// </summary>
 public static class Sounds
 {
     private static readonly Dictionary<string, SoundClip?> Clips = [];
-    private static readonly Dictionary<string, float> Lengths = [];
     private static readonly Lock Gate = new();
 
     private static Stream? Open(string name) =>
-        typeof(Sounds).Assembly.GetManifestResourceStream($"Assets/audio/{name}.wav");
+        typeof(Sounds).Assembly.GetManifestResourceStream($"Assets/audio/{name}.ogg");
 
     /// <summary>Voice lines are stored by the first ten hex digits of the md5 of their text.</summary>
     public static string VoiceName(string text) =>
@@ -67,16 +66,8 @@ public static class Sounds
 
     public static float VoiceSeconds(string text) => text == "" ? 0 : Seconds(VoiceName(text));
 
-    public static float Seconds(string name)
-    {
-        lock (Gate)
-        {
-            if (Lengths.TryGetValue(name, out float s)) return s;
-            using var stream = Open(name);
-            s = stream == null ? 0 : Read(stream, false).Frames / 24000f;
-            return Lengths[name] = s;
-        }
-    }
+    /// <summary>How long a recording is, as Godot's AudioStream.get_length gives it.</summary>
+    public static float Seconds(string name) => Clip(name)?.Duration ?? 0;
 
     public static SoundClip? Clip(string name)
     {
@@ -84,91 +75,8 @@ public static class Sounds
         {
             if (Clips.TryGetValue(name, out var clip)) return clip;
             using var stream = Open(name);
-            if (stream != null)
-            {
-                var (_, samples) = Read(stream, true);
-                clip = samples is { Length: > 0 } ? new SoundClip(samples) : null;
-            }
-            return Clips[name] = clip;
+            return Clips[name] = stream == null ? null : SoundClip.Load(stream);
         }
-    }
-
-    private static readonly int[] IndexTable = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
-    private static readonly int[] StepTable =
-    [
-        7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
-        107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
-        876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871,
-        5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623,
-        27086, 29794, 32767
-    ];
-
-    private static (int Frames, float[]? Samples) Read(Stream stream, bool decode)
-    {
-        using var r = new BinaryReader(stream);
-        if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "RIFF") throw new InvalidDataException("not a WAV file");
-        r.ReadInt32();
-        if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "WAVE") throw new InvalidDataException("not a WAV file");
-        int format = 0, block = 0, perBlock = 0, frames = -1;
-        byte[]? data = null;
-        while (stream.Position + 8 <= stream.Length)
-        {
-            string id = Encoding.ASCII.GetString(r.ReadBytes(4));
-            int size = r.ReadInt32();
-            long next = stream.Position + size + (size & 1);
-            switch (id)
-            {
-                case "fmt ":
-                    format = r.ReadUInt16();
-                    r.ReadUInt16();      // channels: always mono here
-                    r.ReadInt32();       // rate: always 24 kHz
-                    r.ReadInt32();
-                    block = r.ReadUInt16();
-                    r.ReadUInt16();
-                    if (size >= 20)
-                    {
-                        r.ReadUInt16();
-                        perBlock = r.ReadUInt16();
-                    }
-                    break;
-                case "fact":
-                    frames = r.ReadInt32();
-                    break;
-                case "data":
-                    if (decode) data = r.ReadBytes(size);
-                    if (frames < 0 && format == 0x11 && block > 0) frames = size / block * perBlock;
-                    if (frames < 0 && format == 1) frames = size / 2;
-                    break;
-            }
-            stream.Position = next;
-        }
-        if (!decode || data == null) return (Math.Max(frames, 0), null);
-        var output = new float[frames];
-        if (format == 1)
-        {
-            for (int i = 0; i < frames; i++) output[i] = BitConverter.ToInt16(data, i * 2) / 32768f;
-            return (frames, output);
-        }
-        int n = 0;
-        for (int b = 0; b + 4 <= data.Length && n < frames; b += block)
-        {
-            int predictor = BitConverter.ToInt16(data, b), index = Math.Clamp((int)data[b + 2], 0, 88);
-            output[n++] = predictor / 32768f;
-            int end = Math.Min(b + block, data.Length);
-            for (int i = b + 4; i < end && n < frames; i++)
-                for (int half = 0; half < 2 && n < frames; half++)
-                {
-                    int nibble = half == 0 ? data[i] & 15 : data[i] >> 4;
-                    int step = StepTable[index], diff = step >> 3;
-                    if ((nibble & 4) != 0) diff += step;
-                    if ((nibble & 2) != 0) diff += step >> 1;
-                    if ((nibble & 1) != 0) diff += step >> 2;
-                    predictor = Math.Clamp((nibble & 8) != 0 ? predictor - diff : predictor + diff, -32768, 32767);
-                    index = Math.Clamp(index + IndexTable[nibble], 0, 88);
-                    output[n++] = predictor / 32768f;
-                }
-        }
-        return (frames, output);
     }
 }
 

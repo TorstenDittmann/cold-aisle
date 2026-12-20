@@ -13,7 +13,7 @@ replayed exactly, stopped at any tick and inspected as JSON, and checked without
 
 ## Run it
 
-You need .NET 10 and a checkout of Mantis at `v0.4.0-beta.4` or later. Point `MANTIS_ROOT` at it:
+You need .NET 11 and a checkout of Mantis at `v0.4.0-beta.5` or later. For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
 
 ```sh
 export MANTIS_ROOT=~/src/mantis
@@ -74,12 +74,13 @@ change to the rules, or the replay will drift.
 | `bot.gd` | `Route.cs`, `tools/Playtest` |
 
 Assets come from the Godot project: `tools/convert_models.py` bakes the GLB models with their
-fits and tints, `tools/convert_audio.sh` turns the Ogg files into 24 kHz IMA ADPCM WAV, and
-`tools/font_atlas.py` bakes IBM Plex Mono into `Assets/ui/font.png`.
+fits and tints, and `tools/font_atlas.py` bakes IBM Plex Mono into `Assets/ui/font.png` for the
+signs in the world. The Ogg recordings in `Assets/audio` and the IBM Plex Mono faces in
+`Assets/fonts` (for the HUD) are the Godot project's own files, unchanged.
 
 ## The shaders
 
-Five of Godot's shaders are ported as Mantis shader functions in [`tools/shaders/`](tools/shaders):
+Seven of Godot's shaders are ported as Mantis shader functions in [`tools/shaders/`](tools/shaders):
 
 - `front.glsl`, from `rack_front.gdshader`: every rack front is one quad, and every light on it is
   drawn here. That covers servers, blanking and patch panels, the perforated door and the tags. It
@@ -90,12 +91,18 @@ Five of Godot's shaders are ported as Mantis shader functions in [`tools/shaders
 - `haze.glsl`, from `haze_cone.gdshader`: a slab of lit air under every working strip light.
 - `mist.glsl`, from `mist.gdshader`: the slices of mist standing in the aisle ahead of you. They
   are faint where a strip is lit, thicken with dread, and glow in the torch beam.
+- `steam.glsl`, from `steam.gdshader`: cold air climbing from leaking tiles and the chiller pipes.
+- `figurehaze.glsl`, from `figure_haze.gdshader`: the air bending in front of the figure, which
+  redraws the scene behind it a little out of place.
+
+The haze, mist and steam are unlit and added to the scene, as Godot's `blend_add` is, and soften
+where they meet anything solid (`Batch.SoftDistance`), as Godot's depth reads do.
 - `post.glsl`, from `post.gdshader`: the lens. It applies the colour grade towards steel blue and
   emergency red, dithered on 360 rows of big pixels, plus fringing, a vignette and grain that
   deepen with the night, the eyelid, and the lost signal when you are caught.
 
 They are compiled into `Assets/Prepared/` and listed in the hand-written `Assets/manifest.json`.
-After changing one, run this with `glslangValidator` and `spirv-cross` on `PATH`:
+After changing one, run this with `glslangValidator` and `naga` (`cargo install naga-cli --version 31.0.1 --locked`) on `PATH`:
 
 ```sh
 tools/shaders/prepare.sh
@@ -121,14 +128,12 @@ lens is Godot's. The camera wall shows six live views. The beds, the hum, the br
 are loops that fade and bend as in `sound.gd`. What is left:
 
 - Mantis's tone curve is not Godot's ACES, so mid-tones sit a little differently before the grade.
-- Godot's mist softens where it meets a wall or rack using the depth buffer. Mantis shaders cannot
-  read depth, so a slice can show a straight edge where it cuts through something.
 - The touch controls (`touch.gd`) are not ported. Godot's fullscreen button is left to the Mantis
   player, which has its own.
 - Pause is O (or START on a controller), since Mantis keeps Escape and P for the player. The
   arrows move through the settings, as a controller's d-pad does in Godot. Godot's mouse sliders
   and number keys for pixel size are not there.
-- The web build runs on the .NET interpreter. AOT is switched off in the Mantis web template
-  (`WasmBuildNative=false`), so it needs an engine change.
+- Mantis now draws through WebGPU, so the web build needs a browser with WebGPU: current Chrome
+  and Edge, Safari 26, or Firefox where WebGPU is on.
 - Up to 17 loops can want to play in the halls at once, and Mantis plays 16. The steam's hiss
   gives way first.

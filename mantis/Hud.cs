@@ -118,7 +118,7 @@ public sealed partial class ProjectGame
         if (_front == 1) TitleGlass(g, w, h);
         else if (_front == 2) CalibrationGlass(g, w, h);
 
-        if (g.Build() is { } mesh) scene.Batches.Add(new(mesh, [new Instance(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Overlay });
+        g.AppendTo(scene);
     }
 
     /// <summary>Film grain on the big-pixel grid, changing twelve times a second.</summary>

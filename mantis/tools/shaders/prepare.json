@@ -39,17 +39,11 @@
     },
     "haze": {
       "source": "haze.glsl",
-      "parameters": {
-        "eye": [
-          0,
-          0,
-          0,
-          0
-        ]
-      }
+      "lighting": "unlit"
     },
     "mist": {
       "source": "mist.glsl",
+      "lighting": "unlit",
       "parameters": {
         "eye": [
           0,
@@ -61,6 +55,36 @@
           0,
           0,
           -1,
+          0
+        ]
+      }
+    },
+    "steam": {
+      "source": "steam.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "eye": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "look": [
+          0,
+          0,
+          -1,
+          0
+        ]
+      }
+    },
+    "figurehaze": {
+      "source": "figurehaze.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "proj": [
+          1,
+          1.5,
+          1,
           0
         ]
       }
@@ -89,5 +113,5 @@
       }
     }
   },
-  "license": "Ports of the game's own shaders: rack_front, haze_cone, mist, cctv and post"
+  "license": "Ports of the game's own shaders: rack_front, haze_cone, mist, steam, figure_haze, cctv and post"
 }
