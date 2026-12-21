@@ -5,7 +5,8 @@
 #   tools/web/stage.sh EXPORT_DIR OUT_DIR
 set -euo pipefail
 src=$(cd "$1" && pwd)
-out=$2
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
 here=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$out"
 mkdir -p "$out"
