@@ -131,6 +131,7 @@ public sealed partial class ProjectGame : CommandGame
     protected override void OnCommand(PlayerCommand command)
     {
         _tick++;
+        HearRooms();
         if (FrontTick(command))
         {
             _room = World.RoomAt(_feet);

@@ -299,7 +299,17 @@ public sealed partial class ProjectGame
         scene.ViewProjection = new CameraPose(eye, at, fov, roll).ViewProjection(aspect, .05f, 140);
         // atmos.gd's fog: its density and how much light it holds follow the room and the night
         var fog = new Vector3(.062f, .125f, .135f) * (.42f + .78f * _fogE);
-        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, new(fog, _fogD));
+        // the engine's volumetric fog carries it in your own view, so the lamps stand in halos; the
+        // security cameras draw no volumetrics and keep the flat haze
+        bool marched = !_cctvOpen;
+        // No sun indoors. The fog shader normalizes the sun direction where surfaces don't, so a zero
+        // one turns its scattering to NaN: a direction too short for the surfaces still points it up.
+        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 1e-12f, 0, 1), default, new(fog, marched ? 0 : _fogD));
+        scene.Atmosphere = marched ? Atmos(eye, fog) : null;
+        // contact shadow where racks meet the floor and cable trays meet the ceiling. Screen reflections
+        // were tried on the floor tiles: they doubled the frame for a sheen the fog all but hides.
+        scene.AmbientOcclusion = new(.7f, 1.6f);
+        scene.LocalShadowBudget = 1;
         scene.Lens = Lens();
         // Godot's glow: anything above an HDR threshold of one spills into the dark
         scene.Bloom = new Bloom(Threshold: 1, Intensity: .9f);
@@ -388,7 +398,7 @@ public sealed partial class ProjectGame
         {
             // the beam leaves the lens in your left hand, so it bobs and lags with the hand
             var (from, dir) = TorchBeam();
-            _lightPick.Add((1e6f, LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 34 * torch, 18, dir, .28f, .6f)));
+            _lightPick.Add((1e6f, LocalLight.Spot(from, Lin3(.86f, .93f, 1) * 34 * torch, 18, dir, .28f, .6f, shadows: true)));
         }
         if (_rise > 0 && !_cine.Playing && !_cctvOpen)
         {

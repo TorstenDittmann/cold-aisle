@@ -133,11 +133,31 @@ checkpoint at the start of each act, so the title offers to continue and, after 
 begin at any act. Replays, `--verify` and the playtests have no profile: they start the night at
 once with Godot's defaults, as Godot's test mode does.
 
+## Beyond the Godot version
+
+Mantis features the original didn't have, used because they suit the place:
+
+- **Volumetric fog** (`Air.cs`). The halls' fog is marched through the room instead of laid over
+  surfaces, with atmos.gd's density and colour, so every strip, red lamp and the torch stand in a
+  halo of their own light, and cold mist pools on the floor of the aisle you are in. Under the
+  emergency lamps the teal drains out and the air goes red. The camera wall, which the engine draws
+  without volumetrics, keeps the flat haze. A scene with no sun needs a sun direction too short for
+  surfaces to see (`1e-12` up), since the fog shader normalizes it where the lit shader doesn't.
+- **Ambient occlusion** darkens the stray light where racks meet the floor and trays meet the ceiling.
+- **Torch shadows**: the beam casts shadows from the racks and doors it lights.
+- **Room acoustics** (`Acoustics.cs`). Every room is an acoustic box and every door a portal that
+  opens with its leaf: the halls ring long, the small rooms are dry, the plenum is tight, and a
+  noise behind a shut door comes through muffled, then from the doorway once it opens. Your own
+  footsteps and hands ring in the room you stand in.
+
+Screen-space reflections were tried on the floor tiles and left out: in the browser they more than
+doubled the frame cost for a sheen the fog all but hides.
+
 ## Where it still differs from Godot
 
 Everything the game decides is ported: the story, the figure, the air (`atmos.gd`), the things
 that should not be there (`uncanny.gd`) and the hands (`hands.gd`), with the same timings. Every
-lamp, strip and red light is its own light. The air has Godot's fog, which thickens with dread and differs by room, with the same ambient and fill light. Bright light blooms, and the
+lamp, strip and red light is its own light. The air has Godot's fog, which thickens with dread and differs by room, with the same ambient and fill light, now drawn as volumetric fog (see above). Bright light blooms, and the
 lens is Godot's. The camera wall shows six live views. The beds, the hum, the breath and the score
 are loops that fade and bend as in `sound.gd`. What is left:
 

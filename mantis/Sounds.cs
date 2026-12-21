@@ -133,9 +133,9 @@ public sealed partial class ProjectGame
         float volume = parts.Length > 1 ? float.Parse(parts[1], c) : 1;
         float pitch = parts.Length > 2 ? Math.Clamp(float.Parse(parts[2], c), SpatialSound.MinPitch, SpatialSound.MaxPitch) : 1;
         volume *= Level(group);
-        if (parts.Length < 8) return new(clip, null, volume, Group: group, Pitch: pitch);
+        if (parts.Length < 8) return InRoom(new(clip, null, volume, Group: group, Pitch: pitch));
         var at = new Vector3(float.Parse(parts[3], c), float.Parse(parts[4], c), float.Parse(parts[5], c));
-        return new(clip, at, volume, float.Parse(parts[6], c), float.Parse(parts[7], c), group, pitch);
+        return InRoom(new(clip, at, volume, float.Parse(parts[6], c), float.Parse(parts[7], c), group, pitch));
     }
 
     public override AudioListener Listener
