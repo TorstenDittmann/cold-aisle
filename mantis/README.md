@@ -13,7 +13,7 @@ replayed exactly, stopped at any tick and inspected as JSON, and checked without
 
 ## Run it
 
-You need .NET 11 and a checkout of Mantis at `v0.4.0-beta.5` or later. For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
+You need .NET 11 and a checkout of Mantis at `v0.4.0-beta.7` or later. For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
 
 ```sh
 export MANTIS_ROOT=~/src/mantis
@@ -107,6 +107,20 @@ After changing one, run this with `glslangValidator` and `naga` (`cargo install 
 ```sh
 tools/shaders/prepare.sh
 ```
+
+## Publishing the web build and keeping it fast
+
+`tools/web/stage.sh EXPORT_DIR OUT_DIR` readies an export for hosting. It moves every file but
+`index.html` into a folder named by its content hash, so a cache never pairs an old `main.js`
+with a new runtime, and inlines `tools/web/scale.js`. Since the lens shows 360 rows of big pixels,
+that script caps the world's render scale at about 540 rows and lets Mantis's dynamic resolution
+go lower when frames run long; the HUD still draws at full size. A link with its own `scale` or
+`tick` is left alone.
+
+`dotnet run -c Release --project tools/Playtest -- --profile` steps the route and times every
+tick and a draw every 20 ticks. The static building is merged into 28 m pieces (`Art.Chunk`) to
+keep draw calls down, and the 2,000 rack fronts are one instanced draw whose instances are only
+rebuilt when a hall loses power.
 
 ## The title, the pause screen and what is kept
 

@@ -14,7 +14,7 @@ namespace MantisProject;
 /// </summary>
 public sealed class Art
 {
-    public const float Chunk = 14;
+    public const float Chunk = 28;
     public StaticGeometry Static { get; }
     public Dictionary<string, List<Batch>> Props { get; } = [];
     public Atlas Font { get; }

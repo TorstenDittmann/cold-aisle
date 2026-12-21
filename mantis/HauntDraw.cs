@@ -306,14 +306,25 @@ public sealed partial class ProjectGame
     /// power and the teal bar in the instance, and what atmos.gd sends to every front (the two
     /// nearest dead patches and the one under you, the hall's unrest and the story's pulse).
     /// </summary>
+    private Instance[]? _frontArray;
+    private (bool, bool) _frontDead;
+
     private void DrawFronts(Scene scene, Vector3 eye)
     {
         var air = TheAir;
-        _frontsNow.Clear();
-        foreach (var (m, rid, hallB, cage) in World.Fronts)
+        // the rack fronts change only when a hall loses power, so the same array is kept and
+        // uploaded once, rather than two thousand instances every frame
+        var dead = (_hallDead[0], _hallDead[1]);
+        if (_frontArray == null || dead != _frontDead)
         {
-            float power = _hallDead[hallB ? 1 : 0] ? 0 : 1;
-            _frontsNow.Add(new(m, new(rid, hallB ? power : 0, cage ? 1 : 0, power)));
+            _frontDead = dead;
+            _frontsNow.Clear();
+            foreach (var (m, rid, hallB, cage) in World.Fronts)
+            {
+                float power = _hallDead[hallB ? 1 : 0] ? 0 : 1;
+                _frontsNow.Add(new(m, new(rid, hallB ? power : 0, cage ? 1 : 0, power)));
+            }
+            _frontArray = _frontsNow.ToArray();
         }
         var here = new Vector2(eye.X, eye.Z);
         var live = Air.Zones.Where(z => ZoneStrength(z.Onset) > 0).OrderBy(z => Vector2.Distance(z.P, here)).Take(2).ToList();
@@ -326,7 +337,7 @@ public sealed partial class ProjectGame
             _frontMat = air.FrontBase.With("dead0", sent.Item1).With("dead1", sent.Item2).With("dead2", sent.Item3).With("hall", hall);
             _frontMesh = new Mesh(air.FrontVertices, air.FrontIndices) { Shading = _frontMat, Uv1 = air.FrontUv };
         }
-        scene.Batches.Add(new(_frontMesh, _frontsNow.ToArray()) { Passes = RenderPass.Color });
+        scene.Batches.Add(new(_frontMesh, _frontArray) { Passes = RenderPass.Color });
     }
 
     /// <summary>The figure's yaw that turns its face to the eye: it faces -Z at yaw 0.</summary>
