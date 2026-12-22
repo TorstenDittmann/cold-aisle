@@ -30,7 +30,7 @@ public sealed partial class ProjectGame
             {
                 float z = z0 + (i - 2) * 6;
                 float wobble = Sin(z * 1.7f) * .4f;
-                _pools[i] = new FogVolume(new(ax + wobble, .15f, z + 3), 2.6f, .22f * (.6f + .4f * _fogE), albedo)
+                _pools[i] = new FogVolume(new(ax + wobble, .15f, z + 3), 2.6f, .12f * (.6f + .4f * _fogE), albedo)
                 {
                     Drift = new(.05f, .12f, .08f)
                 };
@@ -41,14 +41,14 @@ public sealed partial class ProjectGame
         float red = RedLevel();
         return new Atmosphere
         {
-            Density = _fogD * (1.15f - .35f * red),
+            Density = _fogD * (1 - .3f * red),
             Height = .4f,
             Falloff = .1f,
             Albedo = albedo,
             Anisotropy = .4f,
             SunIntensity = 0,
-            Ambient = fog * (1.1f - .8f * red),
-            LocalLights = 1.2f,
+            Ambient = fog * (.4f - .3f * red),
+            LocalLights = .45f,
             Distance = 48,
             Volumes = mist == 0 ? [] : [.. _pools],
         };

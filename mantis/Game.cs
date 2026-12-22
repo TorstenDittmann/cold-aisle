@@ -86,6 +86,10 @@ public sealed partial class ProjectGame : CommandGame
     private Vector3 Eye => _feet + new Vector3(0, _eye, 0) + Flat * _lean;
     private float GroundSpeed => _velocity.Length();
 
+    /// <summary>The view at the start of this tick, which a draw blends from.</summary>
+    private Vector3 _drawEye;
+    private float _drawYaw, _drawPitch;
+
     protected override void OnReset()
     {
         _rng = new Random(Seed * 7919 + 17);
@@ -132,6 +136,7 @@ public sealed partial class ProjectGame : CommandGame
     {
         _tick++;
         HearRooms();
+        (_drawEye, _drawYaw, _drawPitch) = (View().Eye, _yaw, _pitch);
         if (FrontTick(command))
         {
             _room = World.RoomAt(_feet);

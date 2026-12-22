@@ -13,7 +13,7 @@ replayed exactly, stopped at any tick and inspected as JSON, and checked without
 
 ## Run it
 
-You need .NET 11 and a checkout of Mantis at `v0.4.0-beta.7` or later. For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
+You need .NET 11 and a checkout of Mantis at main at `0ad3750` or later (the sunless fog fix and drawing between ticks). For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
 
 ```sh
 export MANTIS_ROOT=~/src/mantis
@@ -141,8 +141,7 @@ Mantis features the original didn't have, used because they suit the place:
   surfaces, with atmos.gd's density and colour, so every strip, red lamp and the torch stand in a
   halo of their own light, and cold mist pools on the floor of the aisle you are in. Under the
   emergency lamps the teal drains out and the air goes red. The camera wall, which the engine draws
-  without volumetrics, keeps the flat haze. A scene with no sun needs a sun direction too short for
-  surfaces to see (`1e-12` up), since the fog shader normalizes it where the lit shader doesn't.
+  without volumetrics, keeps the flat haze.
 - **Ambient occlusion** darkens the stray light where racks meet the floor and trays meet the ceiling.
 - **Torch shadows**: the beam casts shadows from the racks and doors it lights.
 - **Room acoustics** (`Acoustics.cs`). Every room is an acoustic box and every door a portal that

@@ -287,13 +287,28 @@ public sealed partial class ProjectGame
         return (e, e + Forward, _fov * PI / 180);
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    /// <summary>
+    /// Your eyes part of the way from the last tick to this one, so the view moves smoothly on a fast
+    /// display. A jump (a checkpoint, a cut) is never blended.
+    /// </summary>
+    private (Vector3 Eye, Vector3 At, float Fov) View(float blend)
+    {
+        var (eye, at, fov) = View();
+        if (blend >= 1 || _cine.Playing || Vector3.DistanceSquared(eye, _drawEye) > 1) return (eye, at, fov);
+        var from = Vector3.Lerp(_drawEye, eye, blend);
+        float turn = _yaw - _drawYaw;
+        turn -= 2 * PI * Round(turn / (2 * PI));
+        float y = _drawYaw + turn * blend, p = float.Lerp(_drawPitch, _pitch, blend);
+        return (from, from + new Vector3(-Sin(y) * Cos(p), Sin(p), -Cos(y) * Cos(p)), fov);
+    }
+
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         var art = TheArt;
         var scene = _scene;
         scene.Batches.Clear();
         scene.Views.Clear();
-        var (eye, at, fov) = View();
+        var (eye, at, fov) = View(blend);
         float roll = _cine.Playing || _cctvOpen ? 0 : _roll;
         // a vertical field of view, as Godot's cameras keep their height
         scene.ViewProjection = new CameraPose(eye, at, fov, roll).ViewProjection(aspect, .05f, 140);
@@ -302,9 +317,8 @@ public sealed partial class ProjectGame
         // the engine's volumetric fog carries it in your own view, so the lamps stand in halos; the
         // security cameras draw no volumetrics and keep the flat haze
         bool marched = !_cctvOpen;
-        // No sun indoors. The fog shader normalizes the sun direction where surfaces don't, so a zero
-        // one turns its scattering to NaN: a direction too short for the surfaces still points it up.
-        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 1e-12f, 0, 1), default, new(fog, marched ? 0 : _fogD));
+        // no sun indoors
+        scene.Lighting = new(Identity, new(eye, _tick / 60f), new(0, 0, 0, 1), default, new(fog, marched ? 0 : _fogD));
         scene.Atmosphere = marched ? Atmos(eye, fog) : null;
         // contact shadow where racks meet the floor and cable trays meet the ceiling. Screen reflections
         // were tried on the floor tiles: they doubled the frame for a sheen the fog all but hides.

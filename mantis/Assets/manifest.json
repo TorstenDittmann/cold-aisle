@@ -54,12 +54,12 @@
     "workbench": "models/workbench.glb"
   },
   "surfaces": {
-    "figurehaze": "Prepared/3e7dbb0afd85216d2992dea0cdf3931d8a7939374d973d7a571d54623341f765.surface",
-    "front": "Prepared/9e79d315500314683c770cff7fff3ad1057a483635652e951a811663233183ef.surface",
-    "haze": "Prepared/86f7024e846fc295f5dfec6b7a917f3789c23757213c037248245463fe7c2e13.surface",
-    "mist": "Prepared/6e513f97c28e4aa570d668f2e7949a3c2c67df12edb849df93b8b1289d3baee4.surface",
-    "monitor": "Prepared/33f201c106a24eb9bfa31212ca4889499a5753d2831b3642f68473150d0c450e.surface",
-    "steam": "Prepared/73deba70582ad0a8120483a2bb1dd5a5bac8f27e0a98657c1a9c959b553cbd72.surface"
+    "figurehaze": "Prepared/267b46262ee3780400598e964d496462ffb0bc9105a259fe3cd97b54b071e577.surface",
+    "front": "Prepared/af5dcb1621e378cd6e28bbbe9668616b6ad8c1909089e8ca00814c4a83e9bdc1.surface",
+    "haze": "Prepared/688c1ae5a6d2b572cbb4028f2a5a1251bf1e05a5a39f88cb16db5330edf96eae.surface",
+    "mist": "Prepared/cbf16c2fa2987a4062eb7bd6ee1129d6b03cd8782e18c40074909f0676d1b337.surface",
+    "monitor": "Prepared/ac3a11f580860b7b61614f954c53ba92fc58857bf2683e5987a6a7bd5959058c.surface",
+    "steam": "Prepared/5dc8470e2ce4c3be3ebf47f69daaa9959585f20ad35e290a894bcbec85209be4.surface"
   },
   "screens": {
     "post": "Prepared/1953e743723effcc101f693603d88c10d7c7c417feeb56dd8d988cdca9b099e6.screen"
