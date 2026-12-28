@@ -1,3 +1,4 @@
+using Mantis.Rendering;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -104,6 +105,8 @@ public sealed partial class ProjectGame
     /// <summary>Queue a sound for this tick. Without a position it plays centred.</summary>
     private void Sfx(string name, float db = 0, Vector3? at = null, float near = 4, float far = 40, AudioGroup group = AudioGroup.Effects, float pitch = 1)
     {
+        // a breaker thrown close by is felt as well as heard
+        if (name == "breaker") _shake.Add(Shake.Tremor, Math.Clamp(1 + db / 12, .2f, 1));
         if (_soundCount >= 200) return;
         _soundCount++;
         var c = CultureInfo.InvariantCulture;
@@ -121,6 +124,7 @@ public sealed partial class ProjectGame
     {
         if (_stingQuiet > 0 && kind != "caught") return;
         _stingQuiet = 9;
+        _shake.Add(kind == "caught" ? Shake.Blast : Shake.Hit, kind switch { "caught" => 1, "reveal" => .45f, "hunt" => .6f, _ => .3f });
         Sfx("sting_" + kind, kind switch { "caught" => 0, "reveal" => -7, "hunt" => -5, _ => -6 }, group: AudioGroup.Music);
     }
 

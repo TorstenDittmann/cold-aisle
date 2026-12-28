@@ -13,7 +13,7 @@ replayed exactly, stopped at any tick and inspected as JSON, and checked without
 
 ## Run it
 
-You need .NET 11 and a checkout of Mantis at main at `0ad3750` or later (the sunless fog fix and drawing between ticks). For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
+You need .NET 11 and a checkout of Mantis at `v0.4.0` or later. For an AOT web export, install the `wasm-tools` workload (`dotnet workload install wasm-tools`); without it the export falls back to the interpreter. Point `MANTIS_ROOT` at it:
 
 ```sh
 export MANTIS_ROOT=~/src/mantis
@@ -148,6 +148,15 @@ Mantis features the original didn't have, used because they suit the place:
   opens with its leaf: the halls ring long, the small rooms are dry, the plenum is tight, and a
   noise behind a shut door comes through muffled, then from the doorway once it opens. Your own
   footsteps and hands ring in the room you stand in.
+
+- **Sparks** (`Effects.cs`). A tube that gives out, or every tube the watcher kills as it blinks
+  away, spits a shower of sparks from `EffectLibrary.Sparks` that bounce off the floor.
+- **Dust** hangs in the air around you (`EffectLibrary.Motes`) and glints in the torch beam.
+- **Rooms with air of their own**: box fog volumes fill the plenum with old dust, the UPS room with
+  a warm haze and the chiller plant with damp, up to their walls. The fog marches at half resolution.
+- **Camera shake** (`CameraShake`): a sting, being caught and a breaker thrown close by are felt.
+  "camera shake" in the settings turns it down or off, and it only changes the picture.
+- **Smooth view**: the eye blends between ticks, so the view moves smoothly on fast displays.
 
 Screen-space reflections were tried on the floor tiles and left out: in the browser they more than
 doubled the frame cost for a sheen the fog all but hides.

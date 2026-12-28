@@ -134,6 +134,7 @@ public sealed partial class ProjectGame
 
     private void ResetAir()
     {
+        ResetEffects();
         _air = new Random(Seed * 6271 + 3);
         _fogD = .03f;
         _fogE = 1;
@@ -349,7 +350,11 @@ public sealed partial class ProjectGame
                 _stripBusy[i] = false;
                 StripOut(i, o);
                 var s = World.Strips[i];
-                if (o) Sfx("tick", -3, new(s.X, 3.1f, s.Z), 5, 30);
+                if (o)
+                {
+                    Sfx("tick", -3, new(s.X, 3.1f, s.Z), 5, 30);
+                    Spark(i, new(s.X, 3.05f, s.Z));
+                }
                 _dying.RemoveAt(k);
                 continue;
             }
@@ -396,6 +401,7 @@ public sealed partial class ProjectGame
                     StripOut(i, true);
                     var s = World.Strips[i];
                     Sfx("tick", 0, new(s.X, 3.1f, s.Z), 6, 34);
+                    Spark(i, new(s.X, 3.05f, s.Z));
                 }
             }
             return;
@@ -910,6 +916,7 @@ public sealed partial class ProjectGame
             {
                 _zoneT[i] = T + RandRange(4, 9);
                 StripOut(i, true);
+                Spark(i, new(s.X, 3.05f, s.Z));
             }
         }
         Run(AfterBlink(), false);

@@ -135,6 +135,7 @@ public sealed partial class ProjectGame : CommandGame
     protected override void OnCommand(PlayerCommand command)
     {
         _tick++;
+        _shake.Tick();
         HearRooms();
         (_drawEye, _drawYaw, _drawPitch) = (View().Eye, _yaw, _pitch);
         if (FrontTick(command))

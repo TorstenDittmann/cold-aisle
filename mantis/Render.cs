@@ -311,7 +311,10 @@ public sealed partial class ProjectGame
         var (eye, at, fov) = View(blend);
         float roll = _cine.Playing || _cctvOpen ? 0 : _roll;
         // a vertical field of view, as Godot's cameras keep their height
-        scene.ViewProjection = new CameraPose(eye, at, fov, roll).ViewProjection(aspect, .05f, 140);
+        var pose = new CameraPose(eye, at, fov, roll);
+        if (!_cctvOpen && !_cine.Playing) pose = _shake.Apply(pose, blend, _opt["shake"]);
+        (eye, at) = (pose.Eye, pose.Target);
+        scene.ViewProjection = pose.ViewProjection(aspect, .05f, 140);
         // atmos.gd's fog: its density and how much light it holds follow the room and the night
         var fog = new Vector3(.062f, .125f, .135f) * (.42f + .78f * _fogE);
         // the engine's volumetric fog carries it in your own view, so the lamps stand in halos; the
@@ -367,6 +370,7 @@ public sealed partial class ProjectGame
         if (_figActive && (_room == "hall_b" || _cine.Playing) && !_cctvOpen) DrawFigure(scene, art, _figPos, _figYaw, _figRoll, _figWalk, _figPhase, _figHunch, _figReach, _figLook);
         if (_cctvOpen && _twinOn) DrawFigure(scene, art, _twinPos, PI, 0, .3f, _tick * .05f, .2f, 0, _twinLook);
         DrawAir(scene, art, eye, Vector3.Normalize(at - eye));
+        DrawEffects(scene, eye);
         DrawFigureHaze(scene, eye, fov, aspect);
         if (!_cctvOpen) DrawHands(scene, aspect);
         DrawGlass(scene, aspect);
