@@ -13,7 +13,28 @@ namespace MantisProject;
 /// </summary>
 public sealed partial class ProjectGame
 {
-    private readonly FogVolume[] _pools = new FogVolume[6];
+    private readonly FogVolume[] _pools = new FogVolume[5];
+
+    /// <summary>
+    /// Rooms with air of their own, filled to their walls: the plenum's old dust, the warm haze over
+    /// the battery strings and the damp of the chiller plant. The engine draws the ones that matter
+    /// most in each frame.
+    /// </summary>
+    private static FogVolume[] RoomAir => _roomAir ??= [
+        RoomBox("plenum", PlenumY, PlenumY + PlenumH, .18f, new(.8f, .74f, .62f)),
+        RoomBox("ups", 0, CeilY, .06f, new(.95f, .88f, .76f)),
+        RoomBox("chillers", 0, HallCeil, .07f, new(.86f, .94f, .98f)),
+    ];
+    private static FogVolume[]? _roomAir;
+
+    private static FogVolume RoomBox(string id, float y0, float y1, float density, Vector3 albedo)
+    {
+        var r = World.Rooms[id];
+        var center = new Vector3((r.X0 + r.X1) / 2, (y0 + y1) / 2, (r.Z0 + r.Z1) / 2);
+        // a face pushed past each wall by the softness keeps the air thick right up to it
+        var half = new Vector3((r.X1 - r.X0) / 2 + .3f, (y1 - y0) / 2 + .3f, (r.Z1 - r.Z0) / 2 + .3f);
+        return FogVolume.Box(center, half, density, albedo, softness: .3f) with { Billows = .5f, Drift = new(.04f, .06f, .03f) };
+    }
 
     private Atmosphere Atmos(Vector3 eye, Vector3 fog)
     {
@@ -50,7 +71,9 @@ public sealed partial class ProjectGame
             Ambient = fog * (.4f - .3f * red),
             LocalLights = .45f,
             Distance = 48,
-            Volumes = mist == 0 ? [] : [.. _pools],
+            Volumes = mist == 0 ? RoomAir : [.. _pools, .. RoomAir],
+            // one ray for each 2 x 2 pixels: the fog is soft, and the lens is coarser than that anyway
+            HalfResolution = true,
         };
     }
 }

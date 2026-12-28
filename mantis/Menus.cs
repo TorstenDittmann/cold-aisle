@@ -30,6 +30,7 @@ public sealed partial class ProjectGame : IProfileGame
         new("sens", "look speed", .3f, 3, .1f),
         new("invert", "invert look", 0, 1, 1),
         new("fov", "field of view", 58, 90, 1),
+        new("shake", "camera shake", 0, 1, .1f),
         new("rows", "pixel size", 1, 5, 1),
         new("captions", "caption size", 0, 3, 1),
         new("volume", "volume", 0, 1, .05f, true),
@@ -41,7 +42,7 @@ public sealed partial class ProjectGame : IProfileGame
 
     private static Dictionary<string, float> DefaultOptions() => new()
     {
-        ["gamma"] = 1, ["sens"] = 1, ["invert"] = 0, ["fov"] = 66, ["rows"] = 4, ["captions"] = 1,
+        ["gamma"] = 1, ["sens"] = 1, ["invert"] = 0, ["fov"] = 66, ["shake"] = 1, ["rows"] = 4, ["captions"] = 1,
         ["volume"] = .8f, ["Music"] = .8f, ["Voice"] = 1, ["Effects"] = 1, ["Ambience"] = 1, ["calibrated"] = 0
     };
 
